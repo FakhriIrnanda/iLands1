@@ -23,5 +23,5 @@ backend/venv/
 backend/Model/model_regressor.pkl
 
 # training data & notebooks (not needed for deployment)
-data/
-train_model/
+/data/
+/train_model/
