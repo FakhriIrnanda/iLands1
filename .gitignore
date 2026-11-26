@@ -1,7 +1,27 @@
-cat > .gitignore << 'EOF'
+# dependencies / build
 node_modules/
 .next/
-.env.local
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets
 .env
+.env.*
+!.env.example
+frontend/.env.local
+
+# OS / editor
 .DS_Store
-EOF
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+backend/venv/
+
+# large model (211 MB > GitHub 100 MB limit) — deploy to Hugging Face via Git LFS
+backend/Model/model_regressor.pkl
+
+# training data & notebooks (not needed for deployment)
+data/
+train_model/

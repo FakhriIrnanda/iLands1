@@ -1,4 +1,4 @@
-# iLands — Sensor Integration Guide
+# MyLandslide — Sensor Integration Guide
 
 > **Status:** Dashboard running in **CSV / demo mode**.  
 > Follow this guide when you're ready to connect real GNSS sensors.
@@ -25,7 +25,7 @@ POST /api/ingest                          ← already built, waiting
 GET  /api/live/[STATION_ID]              ← dashboard reads this
       │
       ▼
-[iLands Dashboard]
+[MyLandslide Dashboard]
 ```
 
 **You only need to implement the arrow between your sensor server and `/api/ingest`.**  
@@ -69,7 +69,7 @@ That's it. The dashboard will now read from the sensor data store instead of CSV
 Your sensor server needs to POST to:
 
 ```
-POST https://your-ilands-domain.com/api/ingest
+POST https://your-mylandslide-domain.com/api/ingest
 Authorization: Bearer your-secret-key-here
 Content-Type: application/json
 ```
