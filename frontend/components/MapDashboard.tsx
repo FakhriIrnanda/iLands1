@@ -243,8 +243,8 @@ export default function MapDashboard() {
       <main className={css.map}>
         <MapContainer center={[4.5, 101.375]} zoom={11} zoomSnap={0.25} zoomControl={false} style={{ position: 'absolute', inset: 0 }}>
           {base === 'satellite' && SATELLITE_ENABLED
-            ? <TileLayer key="satellite" className="sat-tiles" url={SATELLITE.url} maxZoom={SATELLITE.maxZoom} attribution={SATELLITE.attribution} />
-            : <TileLayer key="street" className="osm-dark-tiles" url={STREET.url} maxZoom={STREET.maxZoom} attribution={STREET.attribution} />}
+            ? <TileLayer key="satellite" url={SATELLITE.url} maxZoom={SATELLITE.maxZoom} attribution={SATELLITE.attribution} />
+            : <TileLayer key="street" url={STREET.url} maxZoom={STREET.maxZoom} attribution={STREET.attribution} />}
           {grid && overlay && <ImageOverlay url={overlay} bounds={gridBounds(grid)} opacity={layer.opacity} zIndex={300} />}
           {STATION_LIST.map(s => (
             <Marker key={s.id} position={[s.lat, s.lon]} icon={icons[s.id]} title={`${s.name}, ${levelOf(s.id) ? `${LEVEL_WORD[levelOf(s.id)!]} weather risk` : 'no risk level'}`}

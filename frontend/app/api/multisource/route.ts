@@ -234,6 +234,9 @@ function avg(arr: (number | null | undefined)[]): number {
   return parseFloat((valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(4))
 }
 
+// Live data: run on each request only, never at build time
+export const dynamic = 'force-dynamic'
+
 // ─────────────────────────────────────────────
 // MAIN API HANDLER
 // ─────────────────────────────────────────────

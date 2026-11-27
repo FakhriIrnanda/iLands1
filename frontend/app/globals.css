@@ -41,12 +41,6 @@ body {
 .leaflet-container {
   background: var(--c-deep) !important;
 }
-.leaflet-tile {
-  filter: brightness(0.7) saturate(0.8);
-}
-.leaflet-tile-pane .osm-dark-tiles {
-  filter: invert(1) grayscale(1) brightness(0.9) contrast(0.8);
-}
 .leaflet-control-attribution {
   background: var(--c-glass) !important;
   color: var(--c-muted) !important;
@@ -62,12 +56,7 @@ body {
 ::-webkit-scrollbar-track { background: var(--c-deep); }
 ::-webkit-scrollbar-thumb { background: var(--c-elevated); border-radius: 3px; }
 
-/* Satellite tiles are shown unmodified (their terms for visual changes are not confirmed) */
-.leaflet-tile-pane .sat-tiles .leaflet-tile { filter: none; }
-
-/* Light theme: maps keep their own colours instead of the dark treatment */
-:root[data-theme='light'] .leaflet-tile { filter: saturate(.85); }
-:root[data-theme='light'] .leaflet-tile-pane .osm-dark-tiles { filter: none; }
+/* Map tiles keep their own colours in both themes: no CSS filters on .leaflet-tile */
 
 /* Pulse animation for LIVE indicator */
 @keyframes pulse-live {
