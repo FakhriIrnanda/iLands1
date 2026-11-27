@@ -21,14 +21,16 @@ export const LAYER_VARS: Record<VarKey, LayerVar> = {
 export const LAYER_ORDER: VarKey[] = ['rain', 'temp', 'wind', 'rh', 'vis']
 export const LEAD_HOURS = [24, 48, 72, 96, 120, 144]
 
-// ─── colour ramp (blue → cyan → green → yellow → orange → red) ──────────────
-const STOPS: [number, number, number][] = [
-  [43, 76, 196], [31, 155, 224], [47, 196, 160], [108, 194, 74], [240, 208, 48], [240, 138, 48], [216, 57, 44],
-]
-function ramp(t: number): [number, number, number] {
-  const x = Math.min(1, Math.max(0, t)) * (STOPS.length - 1)
-  const i = Math.min(STOPS.length - 2, Math.floor(x)), f = x - i
-  const a = STOPS[i], b = STOPS[i + 1]
+// ─── colour ramps ───────────────────────────────────────────────────────────
+// Red, orange and green are reserved for risk levels, so no map layer uses them.
+type Stops = [number, number, number][]
+const BLUE: Stops = [[198, 232, 255], [133, 202, 250], [79, 168, 232], [42, 122, 214], [31, 84, 178], [28, 52, 130]]
+const COOL_TO_VIOLET: Stops = [[170, 226, 255], [91, 182, 245], [86, 128, 224], [110, 92, 206], [138, 66, 180]]
+const stopsFor = (key: VarKey): Stops => (key === 'temp' ? COOL_TO_VIOLET : BLUE)
+function ramp(t: number, stops: Stops): [number, number, number] {
+  const x = Math.min(1, Math.max(0, t)) * (stops.length - 1)
+  const i = Math.min(stops.length - 2, Math.floor(x)), f = x - i
+  const a = stops[i], b = stops[i + 1]
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]
 }
 function norm(key: VarKey, v: number): number {
@@ -39,8 +41,9 @@ function norm(key: VarKey, v: number): number {
   while (v > t[i + 1]) i++
   return (i + (v - t[i]) / (t[i + 1] - t[i])) / (n - 1)
 }
-export function legendGradientCss(): string {
-  const parts = STOPS.map((c, i) => `rgb(${c.join(',')}) ${(i / (STOPS.length - 1)) * 100}%`)
+export function legendGradientCss(key: VarKey): string {
+  const stops = stopsFor(key)
+  const parts = stops.map((c, i) => `rgb(${c.join(',')}) ${(i / (stops.length - 1)) * 100}%`)
   return `linear-gradient(to right, ${parts.join(', ')})`
 }
 
@@ -133,10 +136,13 @@ export function renderOverlay(grid: WeatherGrid, key: VarKey, lead: number, widt
       const v = sampleAt(grid, values, lat, lon)
       const o = (y * width + x) * 4
       if (v == null) { img.data[o + 3] = 0; continue }
-      const [r, g, b] = ramp(norm(key, v))
+      const level = norm(key, v)
+      const [r, g, b] = ramp(level, stopsFor(key))
       const edge = Math.min(tx, 1 - tx, ty, 1 - ty)
       img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b
-      img.data[o + 3] = 255 * Math.min(1, edge / FADE)
+      // rain: dry ground stays see-through so the base map is visible; it gets denser with more rain
+      const density = key === 'rain' ? Math.min(1, level * 1.6) : 1
+      img.data[o + 3] = 255 * density * Math.min(1, edge / FADE)
     }
   }
   ctx.putImageData(img, 0, 0)

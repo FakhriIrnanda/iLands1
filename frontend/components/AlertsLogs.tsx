@@ -2,22 +2,14 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Search, Filter, Download, CheckCircle, AlertTriangle, Clock, ChevronRight, Bell } from 'lucide-react'
+import { C, fade } from '@/lib/theme'
+import { stationDef } from '@/lib/stations'
+import ThemeToggle from '@/components/ThemeToggle'
+
+// Station codes stay internal; people see place names
+const stationName = (id: string) => stationDef(id)?.name ?? 'Unknown station'
 
 // ─── Design Tokens ────────────────────────────────────────────────────────────
-const C = {
-  critical        : '#D8392C',
-  warning         : '#E36A2C',
-  watch           : '#E0A02E',
-  normal          : '#1FA86A',
-  accent          : '#4FA8E8',
-  surfaceDeep     : '#07111B',
-  surface         : '#0B1A28',
-  surfaceElevated : '#16304A',
-  border          : 'rgba(79,168,232,0.12)',
-  textPrimary     : '#E8F0F8',
-  textSecondary   : '#6B8FAF',
-  textMono        : '#4FA8E8',
-}
 
 function sevColor(s: string) {
   if (s === 'CRITICAL') return C.critical
@@ -26,10 +18,10 @@ function sevColor(s: string) {
   return C.normal
 }
 function sevBg(s: string) {
-  if (s === 'CRITICAL') return 'rgba(216,57,44,0.12)'
-  if (s === 'WARNING')  return 'rgba(227,106,44,0.12)'
-  if (s === 'WATCH')    return 'rgba(224,160,46,0.12)'
-  return 'rgba(31,168,106,0.1)'
+  if (s === 'CRITICAL') return 'color-mix(in srgb, var(--c-critical) 12%, transparent)'
+  if (s === 'WARNING')  return 'color-mix(in srgb, var(--c-warning) 12%, transparent)'
+  if (s === 'WATCH')    return 'color-mix(in srgb, var(--c-watch) 12%, transparent)'
+  return 'color-mix(in srgb, var(--c-normal) 10%, transparent)'
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -88,7 +80,7 @@ function AlertRow({ alert, onAcknowledge, onEscalate, selected, onClick }: {
   return (
     <div onClick={onClick} style={{
       borderLeft    : `3px solid ${selected ? col : alert.active ? col : C.border}`,
-      background    : selected ? `${col}08` : alert.active ? `${col}05` : 'transparent',
+      background    : selected ? `${fade(col,'08')}` : alert.active ? `${fade(col,'05')}` : 'transparent',
       padding       : '10px 14px',
       borderBottom  : `1px solid ${C.border}`,
       cursor        : 'pointer',
@@ -101,7 +93,7 @@ function AlertRow({ alert, onAcknowledge, onEscalate, selected, onClick }: {
           fontSize:8, fontWeight:700, letterSpacing:'0.12em',
           fontFamily:"'IBM Plex Mono',monospace",
           color:col, background:sevBg(alert.severity),
-          border:`1px solid ${col}44`,
+          border:`1px solid ${fade(col,'44')}`,
           padding:'3px 7px', flexShrink:0, whiteSpace:'nowrap' as const,
           display:'flex', alignItems:'center', gap:4,
         }}>
@@ -160,7 +152,7 @@ function AlertRow({ alert, onAcknowledge, onEscalate, selected, onClick }: {
                 border:'none', padding:'6px 0',
                 fontSize:9, fontWeight:700, cursor:'pointer',
                 letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace",
-              }}>ESCALATE →</button>
+              }}>SIMULATE ESCALATION</button>
               <button onClick={()=>window.open(`/station/${alert.stationId}`,'_blank')} style={{
                 flex:1, background:C.surfaceDeep, color:C.accent,
                 border:`1px solid ${C.border}`, padding:'6px 0',
@@ -196,7 +188,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:2 }}>
           <span style={{ fontSize:9, fontWeight:700, color:actionColor, fontFamily:"'IBM Plex Mono',monospace", letterSpacing:'0.08em' }}>{entry.action}</span>
-          {entry.stationId && <span style={{ fontSize:9, color:C.textSecondary, fontFamily:"'IBM Plex Mono',monospace" }}>{entry.stationId}</span>}
+          {entry.stationId && <span style={{ fontSize:9, color:C.textSecondary, fontFamily:"'IBM Plex Mono',monospace" }}>{stationName(entry.stationId)}</span>}
         </div>
         <div style={{ fontSize:10, color:C.textPrimary, lineHeight:1.5 }}>{entry.detail}</div>
         <div style={{ fontSize:9, color:C.textSecondary, marginTop:2, fontFamily:"'IBM Plex Mono',monospace" }}>
@@ -299,7 +291,7 @@ export default function AlertsLogs() {
       user      : operator,
       action    : 'ESCALATED',
       alertId,
-      detail    : `Alert #${alertId} escalated to JKR/NADMA by ${operator}`,
+      detail    : `Alert #${alertId}: simulated escalation by ${operator}. Nothing was sent.`,
       stationId : alerts.find(a=>a.id===alertId)?.stationId,
     }, ...prev])
   }
@@ -328,8 +320,8 @@ export default function AlertsLogs() {
   function exportCSV() {
     const rows = [
       ['Timestamp','User','Action','Alert ID','Station','Detail'],
-      ...audit.map(e => [e.timestamp, e.user, e.action, e.alertId??'—', e.stationId??'—', e.detail]),
-      ...alerts.map(a => [a.date, 'SYSTEM', 'ALERT_RAISED', a.id, a.stationId, a.trigger]),
+      ...audit.map(e => [e.timestamp, e.user, e.action, e.alertId??'—', e.stationId ? stationName(e.stationId) : '—', e.detail]),
+      ...alerts.map(a => [a.date, 'SYSTEM', 'ALERT_RAISED', a.id, a.stationName, a.trigger]),
     ]
     const csv  = rows.map(r=>r.join(',')).join('\n')
     const blob = new Blob([csv], { type:'text/csv' })
@@ -388,6 +380,7 @@ export default function AlertsLogs() {
         }}>
           <Download size={11}/> EXPORT CSV
         </button>
+        <ThemeToggle />
       </div>
 
       {/* ── Tab bar ── */}

@@ -2,13 +2,17 @@ import { getStationForecast } from './openMeteo'
 
 // EXPERIMENTAL weather risk model (5 calendar days). Server-side only.
 // Takes ~8 past days + forecast (Open-Meteo, via lib/openMeteo.ts) and lets the FastAPI backend
-// (backend/server.py POST /weather-risk) compute features + risk level per day.
+// (services/ml/server.py POST /weather-risk) compute features + risk level per day.
+/** The values the model was given for a day. Rain and soil: higher of that day and the day before. Temp and humidity: mean of both. */
+export interface RfFeatures { r1d: number; r3d: number; r7d: number; soil_7d: number; temp: number; rh: number }
+
 export interface RfDay {
   date: string                       // 'YYYY-MM-DD' (local)
   ok: boolean
   level?: 'LOW' | 'MEDIUM' | 'HIGH'
   score?: number
   rainDay?: number | null            // calendar-day rain (mm) used by the model
+  features?: RfFeatures
 }
 export interface RfPayload { days: RfDay[] }
 
@@ -50,7 +54,7 @@ async function computeRfDays(lat: number, lon: number): Promise<RfPayload> {
   const j = await r.json()
   return {
     days: (j.days ?? []).map((d: any): RfDay => ({
-      date: d.date, ok: !!d.ok, level: d.level, score: d.score, rainDay: d.rain_day,
+      date: d.date, ok: !!d.ok, level: d.level, score: d.score, rainDay: d.rain_day, features: d.features,
     })),
   }
 }

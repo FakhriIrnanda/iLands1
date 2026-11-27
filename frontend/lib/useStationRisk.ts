@@ -6,6 +6,7 @@ import type { StationRisk } from './stationRisk'
 export function useStationRisk() {
   const [riskMap, setRiskMap] = useState<Record<string, StationRisk>>({})
   const [error, setError] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -14,7 +15,7 @@ export function useStationRisk() {
         const res = await fetch('/api/weather-risk')
         if (!res.ok) throw new Error(String(res.status))
         const d = await res.json()
-        if (!cancelled) { setRiskMap(d.stations ?? {}); setError(false) }
+        if (!cancelled) { setRiskMap(d.stations ?? {}); setUpdatedAt(d.updatedAt ?? null); setError(false) }
       } catch {
         if (!cancelled) setError(true)          // keep the last good map
       }
@@ -24,5 +25,5 @@ export function useStationRisk() {
     return () => { cancelled = true; clearInterval(iv) }
   }, [])
 
-  return { riskMap, error }
+  return { riskMap, error, updatedAt }
 }

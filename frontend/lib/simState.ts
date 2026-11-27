@@ -26,7 +26,7 @@ export const SCENARIO_PARAMS = {
   normal: {
     label: 'Normal Conditions',
     desc: 'Stable slope, no significant movement',
-    color: '#16a34a',
+    color: 'var(--c-normal)',
     hVel: 0.3,        // mm/day
     uVel: -0.1,       // slight subsidence
     zscore: 0.5,
@@ -40,7 +40,7 @@ export const SCENARIO_PARAMS = {
   medium: {
     label: 'Elevated Risk',
     desc: 'Post-rainfall creep, increased pore pressure',
-    color: '#d97706',
+    color: 'var(--c-warning)',
     hVel: 2.4,
     uVel: -0.8,
     zscore: 2.1,
@@ -54,7 +54,7 @@ export const SCENARIO_PARAMS = {
   landslide: {
     label: 'Active Landslide',
     desc: 'Rapid displacement, slope failure in progress',
-    color: '#dc2626',
+    color: 'var(--c-critical)',
     hVel: 15.8,
     uVel: -28.4,
     zscore: 4.8,

@@ -17,10 +17,10 @@ frontend/.env.local
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-backend/venv/
+services/ml/venv/
 
 # large model (211 MB > GitHub 100 MB limit) — deploy to Hugging Face via Git LFS
-backend/Model/model_regressor.pkl
+services/ml/Model/model_regressor.pkl
 
 # training data & notebooks (not needed for deployment)
 /data/

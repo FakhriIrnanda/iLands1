@@ -77,26 +77,26 @@ export default function BackendGate({ children }: { children: React.ReactNode })
     <div className="gate">
       <style>{`
         .gate{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
-          background:radial-gradient(circle at 50% 40%,#0f2044 0%,#0a1628 70%);color:#e2e8f0;padding:24px;text-align:center}
+          background:radial-gradient(circle at 50% 40%,var(--c-surface) 0%,var(--c-deep) 70%);color:var(--c-text);padding:24px;text-align:center}
         .radar{position:relative;width:120px;height:120px;margin-bottom:32px}
-        .radar span{position:absolute;inset:0;border-radius:50%;border:2px solid #1e4d94;animation:ping 2.4s ease-out infinite;opacity:0}
+        .radar span{position:absolute;inset:0;border-radius:50%;border:2px solid var(--c-accent);animation:ping 2.4s ease-out infinite;opacity:0}
         .radar span:nth-child(2){animation-delay:.8s}
         .radar span:nth-child(3){animation-delay:1.6s}
-        .radar i{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 18px #38bdf8}
+        .radar i{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--c-accent);box-shadow:0 0 18px var(--c-accent)}
         @keyframes ping{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1);opacity:0}}
-        .bar{width:min(360px,80vw);height:6px;border-radius:999px;background:#1e3a5f;overflow:hidden;margin:22px 0 10px}
-        .bar div{height:100%;background:linear-gradient(90deg,#1e4d94,#38bdf8);transition:width .25s linear}
+        .bar{width:min(360px,80vw);height:6px;border-radius:999px;background:var(--c-elevated);overflow:hidden;margin:22px 0 10px}
+        .bar div{height:100%;background:linear-gradient(90deg,var(--c-elevated),var(--c-accent));transition:width .25s linear}
               `}</style>
 
       <div className="radar"><span /><span /><span /><i /></div>
       <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>MyLandslide</h1>
-      <p style={{ color: '#94a3b8', fontSize: 14, margin: '6px 0 0' }}>
+      <p style={{ color: 'var(--c-muted)', fontSize: 14, margin: '6px 0 0' }}>
         Intelligent Landslide Monitoring System
       </p>
 
       <div className="bar"><div style={{ width: `${pct}%` }} /></div>
       <p style={{ fontSize: 14, margin: 0 }}>{step.text}</p>
-      <p style={{ color: '#64748b', fontSize: 12, margin: '6px 0 0' }}>
+      <p style={{ color: 'var(--c-muted)', fontSize: 12, margin: '6px 0 0' }}>
         The server sleeps when idle — first load can take up to 30 seconds ({remaining}s)
       </p>
     </div>

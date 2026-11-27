@@ -2,13 +2,10 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, RotateCcw, Activity, Info, Brain, Satellite } from 'lucide-react'
+import { C, fade } from '@/lib/theme'
+import ThemeToggle from '@/components/ThemeToggle'
 
 // ─── Design Tokens ────────────────────────────────────────────────────────────
-const C = {
-  critical:'#D8392C', warning:'#E36A2C', watch:'#E0A02E', normal:'#1FA86A',
-  accent:'#4FA8E8', surfaceDeep:'#07111B', surface:'#0B1A28', surfaceElevated:'#16304A',
-  border:'rgba(79,168,232,0.12)', textPrimary:'#E8F0F8', textSecondary:'#6B8FAF', textMono:'#4FA8E8',
-}
 
 import { STATION_LIST } from '@/lib/stations'
 import { useLiveData } from '@/lib/LiveDataContext'
@@ -19,7 +16,7 @@ const SCENARIOS = [
     id: 'normal',
     label: 'NORMAL',
     desc: 'Stable slope, no significant movement',
-    color: '#1FA86A',
+    color: 'var(--c-normal)',
     params: [
       { label:'H-VELOCITY',  val:'~0.3 mm/day',  note:'Below 2 mm/day threshold' },
       { label:'Z-SCORE',     val:'~0.5σ',         note:'No anomaly' },
@@ -31,7 +28,7 @@ const SCENARIOS = [
     id: 'medium',
     label: 'WARNING',
     desc: 'Post-rainfall creep, elevated pore pressure',
-    color: '#E36A2C',
+    color: 'var(--c-warning)',
     params: [
       { label:'H-VELOCITY',  val:'~2.4 mm/day',  note:'Exceeds 2 mm/day caution' },
       { label:'Z-SCORE',     val:'~2.1σ',         note:'Approaching threshold' },
@@ -43,7 +40,7 @@ const SCENARIOS = [
     id: 'landslide',
     label: 'CRITICAL',
     desc: 'Rapid displacement, slope failure in progress',
-    color: '#D8392C',
+    color: 'var(--c-critical)',
     params: [
       { label:'H-VELOCITY',  val:'~15.8 mm/day', note:'3× above 5 mm/day threshold' },
       { label:'Z-SCORE',     val:'~4.8σ',         note:'Critical anomaly' },
@@ -120,7 +117,7 @@ export default function SimPanel() {
 
       {/* ── Error banner ── */}
       {fetchError && (
-        <div style={{ background:'rgba(216,57,44,0.12)', borderBottom:`1px solid ${C.critical}44`, padding:'8px 18px', display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
+        <div style={{ background:'color-mix(in srgb, var(--c-critical) 12%, transparent)', borderBottom:`1px solid ${fade(C.critical,'44')}`, padding:'8px 18px', display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
           <span style={{ width:6, height:6, borderRadius:'50%', background:C.critical, display:'inline-block', flexShrink:0, animation:'blink 1s step-end infinite' }}/>
           <span style={{ fontSize:10, color:C.critical, fontFamily:"'IBM Plex Mono',monospace", fontWeight:700, letterSpacing:'0.06em' }}>
             CONNECTION ERROR — {fetchError}
@@ -149,6 +146,7 @@ export default function SimPanel() {
           <button onClick={resetAll} disabled={loading} style={{ display:'flex', alignItems:'center', gap:5, background:C.surfaceElevated, color:C.textSecondary, border:`1px solid ${C.border}`, padding:'6px 10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
             <RotateCcw size={11}/> RESET ALL
           </button>
+          <ThemeToggle />
         </div>
       </div>
 
@@ -177,7 +175,7 @@ export default function SimPanel() {
         )}
 
         {/* Demo warning */}
-        <div style={{ background:'rgba(224,160,46,0.08)', border:`1px solid ${C.watch}44`, padding:'10px 14px', marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
+        <div style={{ background:'color-mix(in srgb, var(--c-watch) 8%, transparent)', border:`1px solid ${fade(C.watch,'44')}`, padding:'10px 14px', marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ fontSize:10, color:C.watch, fontFamily:"'IBM Plex Mono',monospace", fontWeight:700 }}>⚠ DEMO MODE</span>
           <span style={{ fontSize:10, color:C.textSecondary }}>Parameters are synthetic but calibrated to real JKR Malaysia geotechnical standards</span>
         </div>
@@ -187,7 +185,7 @@ export default function SimPanel() {
           <PanelHeader label="SCENARIO PARAMETERS REFERENCE"/>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8 }}>
             {SCENARIOS.map(sc => (
-              <div key={sc.id} style={{ background:C.surfaceDeep, border:`1px solid ${sc.color}33`, padding:'12px' }}>
+              <div key={sc.id} style={{ background:C.surfaceDeep, border:`1px solid ${fade(sc.color,'33')}`, padding:'12px' }}>
                 <div style={{ fontSize:10, fontWeight:700, color:sc.color, letterSpacing:'0.1em', marginBottom:4, fontFamily:"'IBM Plex Mono',monospace" }}>{sc.label}</div>
                 <div style={{ fontSize:9, color:C.textSecondary, marginBottom:10 }}>{sc.desc}</div>
                 {sc.params.map(p => (
@@ -224,7 +222,7 @@ export default function SimPanel() {
                       <div style={{ fontSize:9, color:C.textSecondary }}>{s.location}</div>
                     </div>
                     <div style={{ textAlign:'right' as const }}>
-                      <span style={{ fontSize:8, fontWeight:700, letterSpacing:'0.1em', fontFamily:"'IBM Plex Mono',monospace", color:riskCol, background:`${riskCol}15`, border:`1px solid ${riskCol}44`, padding:'2px 7px' }}>{riskLbl}</span>
+                      <span style={{ fontSize:8, fontWeight:700, letterSpacing:'0.1em', fontFamily:"'IBM Plex Mono',monospace", color:riskCol, background:`${fade(riskCol,'15')}`, border:`1px solid ${fade(riskCol,'44')}`, padding:'2px 7px' }}>{riskLbl}</span>
                       <div style={{ fontSize:9, color:C.textSecondary, fontFamily:"'IBM Plex Mono',monospace", marginTop:3 }}>
                         {hvel} mm/day · Score {score}
                       </div>
@@ -237,7 +235,7 @@ export default function SimPanel() {
                       const isActive = current === sc.id
                       return (
                         <button key={sc.id} onClick={()=>setScenario(s.id, sc.id)} disabled={loading} style={{
-                          background: isActive ? `${sc.color}15` : C.surfaceElevated,
+                          background: isActive ? `${fade(sc.color,'15')}` : C.surfaceElevated,
                           border: `1px solid ${isActive ? sc.color : C.border}`,
                           padding:'8px 6px', cursor:'pointer', textAlign:'center' as const,
                           opacity: loading ? 0.6 : 1, transition:'all 0.15s',

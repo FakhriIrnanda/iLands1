@@ -41,6 +41,7 @@ export interface WeatherPayload {
   current: WxHour | null
   past: WxHour[]       // up to 24 h ending at now
   forecast: WxHour[]   // 144 h after now
+  soil: { t: string; v: number | null }[]   // soil moisture 0-7 cm (m3/m3, model estimate), past days up to now + 72 h
   days: WxDay[]        // 5 rolling 24 h windows
   weatherRisk: WxRisk | null
   missingHours: number // forecast hours with missing temp or rain

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyLandslide station mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<style>
+:root{
+  --basalt:#1B2326; --slate:#263135; --slate-2:#303D42; --contour:#8C9A8E; --mist:#E6ECE8;
+  --muted:#AAB6AD; --line:#3D4B4F; --rain:#5AA7C7;
+  --high:#D8392C; --medium:#E0A02E; --low:#1FA86A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--basalt);color:var(--mist);font:14px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,a{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
+
+.nav{display:flex;align-items:center;gap:28px;height:56px;padding:0 20px;background:var(--slate);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:17px}
+nav{display:flex;align-self:stretch;gap:4px}
+nav a{display:flex;align-items:center;padding:0 12px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--mist);border-bottom-color:var(--rain)}
+.sample{margin-left:auto;border:1px dashed var(--contour);padding:3px 8px;font-size:13px}
+
+.mockbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px dashed var(--contour);font-size:13px;color:var(--muted)}
+.mockbar button{border:1px solid var(--line);padding:5px 10px;color:var(--mist)}
+.mockbar button[aria-pressed=true]{background:var(--mist);color:var(--basalt);font-weight:600}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 40px}
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:18px 0 14px}
+.title a{color:var(--muted);width:100%;font-size:13px}
+h1{font-size:30px;line-height:1.1;font-stretch:85%}
+.title span{color:var(--muted)}.title .updated{margin-left:auto;font-size:13px}
+h2{font-size:17px;font-weight:600}
+.hint{color:var(--muted);font-size:13px;margin-top:2px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+.panel{background:var(--slate);border:1px solid var(--line);padding:16px}
+
+.verdict{background:var(--slate);border:1px solid var(--line)}
+.banner{display:flex;align-items:center;gap:16px;padding:18px;background:var(--high);color:#fff}
+.banner b{display:block;font-size:27px;line-height:1.15;font-stretch:85%}
+.banner small{font-size:13px}
+.banner svg{width:40px;height:40px;fill:#fff;flex-shrink:0}
+.support{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:16px;align-items:start}
+.icon{width:40px;height:40px;display:grid;place-items:center;border:2px solid var(--mist);font-size:21px;font-weight:700}
+.support[data-state=unknown] .icon{border-style:dashed;border-color:var(--contour);color:var(--muted)}
+.support h2{font-size:13px;font-weight:400;color:var(--muted)}
+.support strong{display:block;font-size:18px;margin:1px 0}
+.support p{color:var(--muted);font-size:13px;max-width:64ch}
+
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+.day{display:grid;grid-template-rows:auto 96px auto;gap:6px;text-align:center}
+.day>span{font-size:13px;font-weight:600}
+.col-bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.col-bar em{font-style:normal;font-size:12px;color:var(--muted);margin-bottom:3px}
+.col-bar i{display:block;width:100%;background:var(--rain)}
+.chip{display:flex;gap:5px;align-items:center;justify-content:center;padding:5px 2px;font-weight:700;font-size:12px}
+.chip svg{width:11px;height:11px;fill:currentColor}
+.HIGH{background:var(--high);color:#fff}.MEDIUM{background:var(--medium);color:#17140a}.LOW{background:var(--low);color:#06180f}
+
+.reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:14px}
+.read{background:var(--slate);padding:11px 12px}
+.read span{display:block;color:var(--muted);font-size:12px}
+.read b{font-size:22px;font-weight:600}.read b small{font-size:13px;font-weight:400;color:var(--muted);margin-left:3px}
+
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
+.seg{display:flex;border:1px solid var(--line)}
+.seg button{padding:5px 12px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--rain);color:#0e1a1f;font-weight:600}
+.chart{width:100%;height:150px;display:block;margin-top:12px}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px}
+
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th,td{padding:7px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+th{color:var(--muted);font-size:12px}td:last-child,th:last-child{text-align:right}
+.sub{font-size:14px;font-weight:600;margin-top:16px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--rain)}
+
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin-top:10px}
+dt{color:var(--muted)}dd{text-align:right;font-weight:600}
+.btn{width:100%;margin-top:12px;padding:10px;background:var(--rain);color:#0e1a1f;font-weight:700}
+.btn:disabled{background:none;border:1px solid var(--contour);color:var(--mist);cursor:default}
+
+@media (max-width:860px){
+  .nav{height:auto;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 0}
+  nav{order:3;width:100%;height:40px;overflow-x:auto}nav a{padding:0 10px}
+  .mockbar{padding:8px 16px}.wrap{padding:0 16px 32px}
+  .title .updated{margin-left:0;width:100%}
+  .grid{display:flex;flex-direction:column;align-items:stretch}
+  .col{display:contents}
+  .verdict{order:1}.todo{order:2}.forecast{order:3}.conditions{order:4}.history{order:5}.movement{order:6}.site{order:7}.sources{order:8}
+  .reads{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .days{gap:4px}.chip{flex-direction:column;gap:2px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <span class="brand">MyLandslide</span>
+  <nav aria-label="Main"><a href="home.html" aria-current="page">Map</a><a>Analysis</a><a>Reports</a><a>Alerts</a></nav>
+  <span class="sample">Mockup with sample data</span>
+</header>
+
+<div class="mockbar" role="group" aria-label="Mockup control">
+  <span>Mockup control, not part of the app. Ground movement support:</span>
+  <button data-state="unknown">Cannot be assessed</button>
+  <button data-state="supports">Supports</button>
+  <button data-state="none">Not seen yet</button>
+</div>
+
+<div class="wrap">
+  <div class="title">
+    <a href="home.html">Back to map</a>
+    <h1>Brinchang</h1><span>MYVA, Cameron Highlands</span>
+    <span class="updated">Weather updated 26 Nov, 16:38</span>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="verdict">
+        <div class="banner">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15.5 14.5H.5Z"/></svg>
+          <div><b>High weather risk</b><small>Today, from the experimental weather model</small></div>
+        </div>
+        <div class="support" id="support" aria-live="polite">
+          <div class="icon" id="sIcon" aria-hidden="true"></div>
+          <div><h2>Support from ground movement data</h2><strong id="sTitle"></strong><p id="sText"></p></div>
+        </div>
+      </section>
+
+      <section class="panel forecast">
+        <h2>Next 5 days</h2><p class="hint">Daily rainfall and weather risk</p>
+        <div class="days" id="days"></div>
+      </section>
+
+      <section class="panel conditions">
+        <h2>Conditions the model reads</h2>
+        <p class="hint">Rain and soil use the higher of today and yesterday. Temperature and humidity average the two days. These are inputs, not a ranking of causes.</p>
+        <div class="reads" id="reads"></div>
+      </section>
+
+      <section class="panel history">
+        <div class="row">
+          <div><h2>Daily rainfall</h2><p class="hint" id="histHint"></p></div>
+          <div class="seg" role="group" aria-label="Range"><button data-range="7" aria-pressed="false">7 days</button><button data-range="30" aria-pressed="true">30 days</button></div>
+        </div>
+        <svg class="chart" id="rainChart" preserveAspectRatio="none" role="img" aria-label="Daily rainfall bar chart"></svg>
+        <div class="axis" id="rainAxis"></div>
+      </section>
+
+      <section class="panel movement">
+        <h2>Ground movement</h2><p class="hint" id="mHint"></p>
+        <svg class="chart" id="moveChart" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Movement rate line chart"></svg>
+        <div class="axis"><span id="mStart"></span><span>Movement rate, mm per day</span><span id="mEnd"></span></div>
+        <h3 class="sub">Recorded anomalies</h3>
+        <table><thead><tr><th>Date</th><th>What was recorded</th></tr></thead><tbody id="anomalies"></tbody></table>
+        <details><summary>Engineering data</summary><p class="hint">East, north and up displacement, z-scores and signal quality go here.</p></details>
+      </section>
+    </div>
+
+    <aside class="col">
+      <section class="panel todo">
+        <h2>What to do</h2>
+        <p style="margin-top:8px">Inspect slopes and drainage near this station, and keep watching rainfall.</p>
+        <button class="btn" id="ack">Acknowledge</button>
+        <p class="hint">Not saved yet. It resets when you reload.</p>
+      </section>
+      <section class="panel site">
+        <h2>Site information</h2><p class="hint">Slope attributes still need a verified source</p>
+        <dl><dt>Elevation</dt><dd>1537 m</dd><dt>Slope angle</dt><dd>35°</dd><dt>Geology</dt><dd>Granite</dd><dt>River</dt><dd>350 m away</dd><dt>Road</dt><dd>Present</dd></dl>
+      </section>
+      <section class="panel sources">
+        <h2>Data sources</h2>
+        <dl><dt>Weather</dt><dd>Open-Meteo (model data)</dd><dt>Risk model</dt><dd>Experimental</dd><dt>Ground movement</dt><dd id="srcDate"></dd></dl>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s)
+const ICON={HIGH:'<path d="M8 1 15.5 14.5H.5Z"/>',MEDIUM:'<path d="M8 .8 15.2 8 8 15.2.8 8Z"/>',LOW:'<circle cx="8" cy="8" r="6.5"/>'}
+const WORD={HIGH:'High',MEDIUM:'Medium',LOW:'Low'}
+const svg=r=>`<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[r]}</svg>`
+
+// All readings are sample data.
+const rain=[4,9,2,0,6,14,21,8,3,0,1,12,18,7,5,0,2,9,16,24,11,6,3,8,13,17,10,20,44,42]   // oldest to today
+const sum=(end,n)=>rain.slice(end-n,end).reduce((a,b)=>a+b,0)
+const twoDay=n=>Math.max(sum(rain.length,n),sum(rain.length-1,n))   // same two-day window the model uses
+
+$('#reads').innerHTML=[['Rain, 1 day',twoDay(1),'mm'],['Rain, 3 days',twoDay(3),'mm'],['Rain, 7 days',twoDay(7),'mm'],
+  ['Soil moisture, 7 days','0.43','m³/m³'],['Temperature','20.1','°C'],['Relative humidity','97','%']]
+  .map(([k,v,u])=>`<div class="read"><span>${k}</span><b>${v}<small>${u}</small></b></div>`).join('')
+
+const fc=[['Today',42,'HIGH'],['Fri 27',31,'HIGH'],['Sat 28',18,'MEDIUM'],['Sun 29',12,'MEDIUM'],['Mon 30',9,'LOW']]
+$('#days').innerHTML=fc.map(([d,mm,r])=>`<div class="day"><span>${d}</span><div class="col-bar"><em>${mm} mm</em><i style="height:${mm/42*72}px"></i></div><div class="chip ${r}">${svg(r)}${WORD[r]}</div></div>`).join('')
+
+function drawRain(n){
+  const d=rain.slice(-n),max=Math.max(...rain),w=600/n,c=$('#rainChart')
+  c.setAttribute('viewBox','0 0 600 150')
+  c.innerHTML=d.map((v,i)=>`<rect x="${i*w+w*.12}" y="${150-v/max*145}" width="${w*.76}" height="${v/max*145}" fill="#5AA7C7"><title>${v} mm</title></rect>`).join('')+'<line x1="0" y1="149.5" x2="600" y2="149.5" stroke="#8C9A8E"/>'
+  $('#histHint').textContent=`${d.reduce((a,b)=>a+b,0)} mm in total, ${Math.max(...d)} mm on the wettest day`
+  $('#rainAxis').innerHTML=`<span>${n===7?'20 Nov':'28 Oct'}</span><span>26 Nov</span>`
+}
+
+// Three ways the support box can read. "unknown" matches the real data today: records stop on 4 April 2026.
+const STATES={
+  unknown:{icon:'?',title:'Cannot be assessed',text:'The latest ground movement record is from 4 April 2026, too old to compare with today’s weather. This does not mean the slope is stable.',
+    asOf:'Records to 4 April 2026',src:'To 4 Apr 2026',start:'6 Mar',end:'4 Apr',peak:false,rows:[['3 Apr 2026','Displacement anomaly'],['31 Mar 2026','Displacement anomaly']]},
+  supports:{icon:'+',title:'Supports the weather warning',text:'Recent records also show unusual ground movement at this station.',
+    asOf:'Imagined recent records, to 26 November 2026',src:'To 26 Nov 2026',start:'28 Oct',end:'26 Nov',peak:true,rows:[['26 Nov 2026','Displacement anomaly']]},
+  none:{icon:'–',title:'No supporting movement seen yet',text:'Recent records show no unusual movement. The weather risk stays High: movement may not appear first, and GNSS only measures the point where it is installed.',
+    asOf:'Imagined recent records, to 26 November 2026',src:'To 26 Nov 2026',start:'28 Oct',end:'26 Nov',peak:false,rows:[]},
+}
+const base=[.2,.18,.22,.15,.3,.27,.2,.24,.31,.26,.19,.22,.35,.28,.21,.25,.3,.23,.18,.27,.33,.24,.2,.29,.26,.22,.31,.28,.25,.3]
+function setState(k){
+  const s=STATES[k]
+  $('#support').dataset.state=k
+  $('#sIcon').textContent=s.icon;$('#sTitle').textContent=s.title;$('#sText').textContent=s.text
+  $('#mHint').textContent=s.asOf;$('#srcDate').textContent=s.src;$('#mStart').textContent=s.start;$('#mEnd').textContent=s.end
+  const v=s.peak?[...base.slice(0,24),.45,.8,1.4,2.1,2.7,3.2]:base
+  const pts=v.map((y,i)=>`${i/(v.length-1)*600},${140-y/3.5*130}`).join(' ')
+  $('#moveChart').innerHTML=`<line x1="0" y1="140" x2="600" y2="140" stroke="#8C9A8E"/><polyline points="${pts}" fill="none" stroke="#E6ECE8" stroke-width="2" vector-effect="non-scaling-stroke"/>`
+  $('#anomalies').innerHTML=s.rows.length?s.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join(''):'<tr><td colspan="2">No anomalies in this period</td></tr>'
+  document.querySelectorAll('[data-state]:is(button)').forEach(b=>b.setAttribute('aria-pressed',b.dataset.state===k))
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.dataset.state)setState(b.dataset.state)
+  if(b.dataset.range){drawRain(+b.dataset.range);document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  if(b.id==='ack'){b.textContent='Acknowledged';b.disabled=true}
+})
+const start=location.hash.slice(1)
+setState(STATES[start]?start:'unknown');drawRain(30)
+</script>
+</body>
+</html>

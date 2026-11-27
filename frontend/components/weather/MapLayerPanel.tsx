@@ -1,5 +1,4 @@
 'use client'
-import { Minus, Plus } from 'lucide-react'
 import { C, GLASS } from '@/lib/theme'
 import { LAYER_ORDER, LAYER_VARS, LEAD_HOURS, legendGradientCss, validTimeLabel, formatValue, type LayerMode } from '@/lib/weatherLayers'
 import type { VarKey, WeatherGrid } from '@/lib/weatherTypes'
@@ -8,14 +7,13 @@ const MONO = "'IBM Plex Mono',monospace"
 
 export interface LayerSettings {
   visible: boolean
-  collapsed: boolean
   mode: LayerMode
   variable: VarKey
   lead: number      // hours ahead; only used in forecast mode
   opacity: number   // 0..1
 }
 export const DEFAULT_LAYER: LayerSettings = {
-  visible: true, collapsed: false, mode: 'recent', variable: 'rain', lead: 24, opacity: 0.7,
+  visible: true, mode: 'recent', variable: 'rain', lead: 24, opacity: 0.7,
 }
 
 export default function MapLayerPanel({ s, onChange, grid, gridError, stationName, stationValue }: {
@@ -37,20 +35,12 @@ export default function MapLayerPanel({ s, onChange, grid, gridError, stationNam
   })
 
   return (
-    <div style={{ width: 236, ...GLASS, border: `1px solid ${C.border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', padding: '9px 12px', borderBottom: s.collapsed ? 'none' : `1px solid ${C.border}` }}>
+    <div style={{ width: 236, ...GLASS, border: `1px solid ${C.border}`, boxShadow: 'var(--c-shadow)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '9px 12px', borderBottom: `1px solid ${C.border}` }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: C.textPrimary, letterSpacing: '0.04em' }}>Map Layer</span>
-        <button
-          onClick={() => onChange({ collapsed: !s.collapsed })}
-          aria-label={s.collapsed ? 'Expand map layer panel' : 'Collapse map layer panel'}
-          style={{ marginLeft: 'auto', background: C.surfaceElevated, border: `1px solid ${C.border}`, color: C.accent, width: 24, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
-          {s.collapsed ? <Plus size={12} /> : <Minus size={12} />}
-        </button>
       </div>
 
-      {!s.collapsed && (
-        <div style={{ padding: '10px 12px 12px' }}>
+      <div style={{ padding: '10px 12px 12px' }}>
           {/* Recent vs Forecast */}
           <div style={{ display: 'flex', gap: 0, marginBottom: 10 }}>
             <button style={segBtn(s.mode === 'recent')} onClick={() => onChange({ mode: 'recent' })}>RECENT</button>
@@ -113,7 +103,7 @@ export default function MapLayerPanel({ s, onChange, grid, gridError, stationNam
 
           {/* Legend */}
           <div style={{ fontSize: 11, color: C.textPrimary, marginBottom: 5 }}>Legend</div>
-          <div style={{ height: 12, background: legendGradientCss(), border: `1px solid ${C.border}` }} />
+          <div style={{ height: 12, background: legendGradientCss(s.variable), border: `1px solid ${C.border}` }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 3 }}>
             {v.ticks.map((t, i) => <span key={i} style={{ fontSize: 9, color: C.textSecondary, fontFamily: MONO }}>{tickLabel(t, i)}</span>)}
           </div>
@@ -130,7 +120,6 @@ export default function MapLayerPanel({ s, onChange, grid, gridError, stationNam
                 </>}
           </div>
         </div>
-      )}
     </div>
   )
 }

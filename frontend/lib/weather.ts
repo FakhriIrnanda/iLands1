@@ -58,6 +58,7 @@ export async function fetchStationWeather(stationId: string, lat: number, lon: n
     nowTime,
     current: hours[nowIdx] ?? null,
     past, forecast, days,
+    soil: h.time.slice(0, nowIdx + 73).map((t: string, i: number) => ({ t, v: num(h.soil_moisture_0_to_7cm?.[i]) })),
     weatherRisk: days[0]?.risk ?? null,
     missingHours: forecast.filter(x => x.temp == null || x.rain == null).length,
   }

@@ -50,13 +50,11 @@ Per-station detail page with historical charts and the latest readings.
 
 ### 3. AI Analysis
 
-AI-powered analysis module that generates a narrative report on slope conditions.
+Trend view of station movement data. No AI model is used on this page; it is due to be redesigned.
 
-- **AI Insight Feed** — natural language narrative of risk conditions with reasoning and recommended actions
-- **Confidence Score** — AI certainty level (0–100%)
-- **Input Contributions** — breakdown of each data source's contribution (GNSS 45%, AWS 28%, soil moisture 14%, tilt 9%, other 4%)
-- **Prediction Horizon** — projected risk score for the next 6h, 12h, 24h, and 48h with a confidence band
-- **30-Day Regression** — movement trend over 30 days (slope, R², peak score, predicted peak day)
+- **Current Risk Class** — level and score from the shared live (demo) readings
+- **Prediction Horizon** — demo projection of the current score for the next 6h, 12h, 24h, and 48h (not a model forecast)
+- **30-Day Regression** — movement trend (slope, R², peak score) with a rule-based text summary
 
 ### 4. Scenario Simulator
 
@@ -111,10 +109,11 @@ Automatically generates a weekly monitoring report in PDF format.
             │   /api/live/[id] ← read  │
             │   /api/stations          │
             │   /api/multisource       │
-            │   /api/predict  ──────────┼──────► FastAPI ML Backend
-            │   /api/report/[id]       │        POST /predict
-            │   /api/insight/[id]      │        ← risk_score, verdict
-            │   /api/simulate          │           narrative, actions
+            │   /api/predict            │
+            │   /api/weather-risk ──────┼──────► FastAPI model service
+            │   /api/report/[id]       │        POST /weather-risk
+            │   /api/insight/[id]      │        ← level, score per day
+            │   /api/simulate          │
             └──────────────────────────┘
 ```
 
@@ -205,8 +204,8 @@ Score ≥ 60 → HIGH, score ≥ 20 → MEDIUM, score < 20 → LOW.
 
 | Technology | Purpose |
 |---|---|
-| FastAPI | REST API — `/predict` and `/health` endpoints |
-| scikit-learn | Risk regression model (stored as `model_regressor.pkl`) |
+| FastAPI | REST API — `/weather-risk` and `/health` endpoints |
+| scikit-learn | Experimental weather risk model, Random Forest (`Model/era5_rf_model.pkl`) |
 | joblib | Model serialization (load/save) |
 | NumPy / Pandas | Feature preprocessing |
 | Uvicorn | ASGI server |
@@ -227,10 +226,10 @@ npm run dev
 ### Backend ML Service
 
 ```bash
-cd backend
+cd services/ml
 pip install -r requirements.txt
-uvicorn server:app --reload --port 8001
-# API available at http://localhost:8001
+uvicorn server:app --reload --port 8000
+# API available at http://localhost:8000
 ```
 
 ### Environment Variables
@@ -241,8 +240,8 @@ Create `frontend/.env.local`:
 # Authentication key for sensor data ingestion
 INGEST_API_KEY=your-secret-key-here
 
-# ML backend URL
-ML_API_URL=http://localhost:8001
+# Model service URL (defaults to http://127.0.0.1:8000)
+WEATHER_RF_URL=http://127.0.0.1:8000
 ```
 
 ---
@@ -258,7 +257,7 @@ ML_API_URL=http://localhost:8001
 | POST | `/api/ingest` | Receive sensor data (requires Bearer token) |
 | GET | `/api/multisource` | Aggregated data for all stations |
 | GET | `/api/predict?id=[id]&days=30` | 30-day prediction for a station |
-| POST | `/api/predict` | AI insight + risk score via ML backend |
+| GET | `/api/weather-risk` | Weather risk per station (model, with a rain rule as backup) |
 | GET | `/api/station/[id]` | Historical detail for a station |
 | GET | `/api/report/[id]` | Data for the weekly report |
 | POST | `/api/simulate` | Simulate a risk scenario |
@@ -266,36 +265,27 @@ ML_API_URL=http://localhost:8001
 
 ### Backend ML API (FastAPI)
 
-**POST `/predict`**
+**POST `/weather-risk`**
 
-Request body:
+Hourly series in local time (Asia/Kuala_Lumpur), about 8 past days plus the forecast. All series must have the same length.
+
+Request body (shortened):
 ```json
 {
-  "e_mm": 12.4,
-  "n_mm": -3.1,
-  "u_mm": 2.8,
-  "sig_e": 1.5,
-  "sig_n": 1.5,
-  "sig_u": 6.0,
-  "zscore_e": 0.0,
-  "zscore_n": 0.0,
-  "zscore_u": 0.0,
-  "h_vel_mmday": 1.2
+  "times": ["2026-11-20T00:00"],
+  "rain": [0.4],
+  "temp": [18.9],
+  "rh": [93],
+  "soil": [0.48],
+  "target_dates": ["2026-11-27"]
 }
 ```
 
-Response:
+Response (shortened, example values). A day without enough data returns `"ok": false`. The score is a relative index, not a probability.
 ```json
 {
-  "risk_score": 34.5,
-  "risk_level": "MEDIUM",
-  "verdict": "CAUTION",
-  "narrative": "Elevated slope movement observed at 1.200 mm/day...",
-  "actions": [
-    "Increase monitoring frequency to twice daily",
-    "Inspect slope drainage and surface cracks",
-    "Brief field team for potential rapid deployment"
-  ]
+  "days": [{ "date": "2026-11-27", "ok": true, "level": "MEDIUM", "score": 0.31, "rain_day": 8.2, "features": {} }],
+  "model": "Weather risk model (experimental)"
 }
 ```
 

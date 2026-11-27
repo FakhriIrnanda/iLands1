@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { parseStationCSV, getStationMeta, STATION_COORDS } from '@/lib/parseCSV'
 import { getRecentDailyRain } from '@/lib/openMeteo'
 import { getActiveEvent } from '@/lib/simState'
+import { isRecentRecord } from '@/lib/movementAge'
 
 // Live rain at the station (Open-Meteo): last 30 days incl. today, today's total, 7-day total and peak.
 // If Open-Meteo is unreachable the field is null and the page shows "unavailable" instead of invented numbers.
@@ -25,8 +26,11 @@ async function liveRain(id: string) {
   }
 }
 
+// A recorded anomaly only counts as active while the GNSS record is recent. A running simulation always counts.
+
 // Generate alert history from anomaly rows
-function generateAlerts(rows: any[], latestAnomaly: string, latestRisk: string, latestScore: number) {
+function generateAlerts(rows: any[], latestAnomaly: string, latestRisk: string, latestScore: number, simulated: boolean) {
+  const current = simulated || isRecentRecord(rows[rows.length - 1]?.date)
   const alerts: any[] = []
   let inAlert = false
   const last90 = rows.slice(-90)
@@ -37,7 +41,8 @@ function generateAlerts(rows: any[], latestAnomaly: string, latestRisk: string, 
       inAlert = true
       const severity = r.risk_score > 70 ? 'CRITICAL' : r.risk_score > 40 ? 'WARNING' : 'WATCH'
       // Last row + still anomaly = ACTIVE, otherwise Resolved
-      const isActive = isLast && latestAnomaly === 'YES'
+      const ongoing = isLast && latestAnomaly === 'YES'
+      const isActive = ongoing && current
       alerts.push({
         id: alerts.length + 1,
         date: r.date,
@@ -46,7 +51,7 @@ function generateAlerts(rows: any[], latestAnomaly: string, latestRisk: string, 
                  r.h_vel_mmday && r.h_vel_mmday > 5 ? 'Horizontal velocity > 5mm/day' :
                  'Displacement anomaly detected',
         riskScore: isActive ? latestScore : r.risk_score,
-        resolved: !isActive,
+        resolved: !ongoing,          // still ongoing in an old record: unknown, not resolved
         active: isActive,
       })
     } else if (r.anomaly_any === 'NO') {
@@ -55,7 +60,7 @@ function generateAlerts(rows: any[], latestAnomaly: string, latestRisk: string, 
   })
 
   // Also add a live active alert if latest is anomaly but not captured above
-  if (latestAnomaly === 'YES') {
+  if (latestAnomaly === 'YES' && current) {
     const alreadyActive = alerts.some(a => a.active)
     if (!alreadyActive) {
       alerts.unshift({
@@ -145,7 +150,7 @@ export async function GET(
   const liveRisk    = simEvent ? (simEvent.type === 'landslide' ? 'HIGH' : simEvent.type === 'medium' ? 'MEDIUM' : 'LOW') : latest.risk_level
   const liveScore   = simEvent ? simEvent.params.hVel > 5 ? 95 : simEvent.params.hVel > 2 ? 52 : 5 : latest.risk_score
   
-  const alerts = generateAlerts(allRows, liveAnomaly, liveRisk, liveScore)
+  const alerts = generateAlerts(allRows, liveAnomaly, liveRisk, liveScore, !!simEvent)
   const sysStatus = systemStatus()
 
   // Movement trend: compare last 7 days velocity vs prev 7 days
@@ -170,6 +175,8 @@ export async function GET(
     liveRain: rain,
     last30,
     riskDistribution: riskDist,
+    movementIsRecent: isRecentRecord(latest.date),
+    simulationActive: !!simEvent,
     anomalyCount: allRows.filter(r => r.anomaly_any === 'YES').length,
     totalDays: allRows.length,
     alerts,

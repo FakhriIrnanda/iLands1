@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+venv/
+Model/model_regressor.pkl

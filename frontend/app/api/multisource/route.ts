@@ -414,7 +414,7 @@ export async function GET() {
 
 Network Status: ${networkStatus}
 Date: ${new Date().toLocaleDateString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}
-Critical sites: ${criticalSites}/5 | Warning sites: ${warningSites}/5 | Increasing movement: ${increasingSites}/5
+Critical sites: ${criticalSites}/${allData.length} | Warning sites: ${warningSites}/${allData.length} | Increasing movement: ${increasingSites}/${allData.length}
 Total anomaly days across network (last 7d): ${totalAnomalyDays}
 Avg network H-velocity: ${avgNetworkVel.toFixed(3)} mm/day
 
@@ -439,7 +439,7 @@ Return ONLY valid JSON (no markdown, no explanation):
     networkStatus,
     overallRisk: criticalSites > 0 ? 'High' : warningSites > 0 ? 'Medium' : 'Low' as any,
     keyFindings: [
-      `${increasingSites} of 5 sites showing increasing displacement trend (JKR Level ${networkStatus === 'CRITICAL' ? '3–4' : networkStatus === 'WARNING' ? '2–3' : '1'})`,
+      `${increasingSites} of ${allData.length} sites showing increasing displacement trend (JKR Level ${networkStatus === 'CRITICAL' ? '3–4' : networkStatus === 'WARNING' ? '2–3' : '1'})`,
       `Network avg H-velocity: ${avgNetworkVel.toFixed(3)} mm/day — ${avgNetworkVel < 2 ? 'within JKR Level 1 threshold' : avgNetworkVel < 5 ? 'approaching JKR Level 2 threshold' : 'exceeds JKR Level 2 threshold'}`,
       `${totalAnomalyDays} anomaly station-days detected across network this week`,
     ],
@@ -449,7 +449,7 @@ Return ONLY valid JSON (no markdown, no explanation):
     recommendation: totalAnomalyDays > 3
       ? 'Deploy field inspection within 24 hours to highest-risk sites and alert JKR district office.'
       : 'Maintain standard JKR monitoring cadence; prepare field team on standby for priority site.',
-    narrative: `The Cameron Highlands MyLandslide network reports ${networkStatus} conditions across 5 GNSS monitoring stations. ${increasingSites > 0 ? `Movement trends are increasing at ${increasingSites} site(s), with H-velocities exceeding JKR alert thresholds.` : 'No accelerating displacement detected — all sites within JKR Level 1 normal range.'} Multi-source correlation of GNSS velocity, antecedent rainfall, and geotechnical sensor data indicates ${networkStatus === 'STABLE' ? 'stable slope conditions across all monitored slopes' : 'elevated hazard potential requiring heightened monitoring response'}.`,
+    narrative: `The Cameron Highlands MyLandslide network reports ${networkStatus} conditions across ${allData.length} GNSS monitoring stations. ${increasingSites > 0 ? `Movement trends are increasing at ${increasingSites} site(s), with H-velocities exceeding JKR alert thresholds.` : 'No accelerating displacement detected — all sites within JKR Level 1 normal range.'} Multi-source correlation of GNSS velocity, antecedent rainfall, and geotechnical sensor data indicates ${networkStatus === 'STABLE' ? 'stable slope conditions across all monitored slopes' : 'elevated hazard potential requiring heightened monitoring response'}.`,
   }
 
   try {

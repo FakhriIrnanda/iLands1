@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyLandslide home mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<style>
+:root{
+  --basalt:#1B2326; --slate:#263135; --slate-2:#303D42; --contour:#8C9A8E; --mist:#E6ECE8;
+  --muted:#AAB6AD; --line:#3D4B4F; --rain:#5AA7C7;
+  --high:#D8392C; --medium:#E0A02E; --low:#1FA86A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--basalt);color:var(--mist);font:14px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--rain);outline-offset:-2px}
+
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:272px minmax(0,1fr) 320px;grid-template-rows:56px minmax(0,1fr) 188px;
+  grid-template-areas:"top top top" "list map detail" "time time time"}
+header{grid-area:top;display:flex;align-items:center;gap:28px;padding:0 20px;background:var(--slate);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:17px}
+nav{display:flex;align-self:stretch;gap:4px}
+nav button{padding:0 12px;color:var(--muted);border-bottom:2px solid transparent}
+nav button[aria-current]{color:var(--mist);border-bottom-color:var(--rain)}
+.meta{margin-left:auto;display:flex;gap:16px;align-items:center;color:var(--muted);font-size:13px}
+.sample{border:1px dashed var(--contour);padding:3px 8px;color:var(--mist)}
+
+.list{grid-area:list;background:var(--slate);border-right:1px solid var(--line);overflow-y:auto}
+h2{font-size:15px;font-weight:600}
+.head{padding:16px 16px 10px}
+.head p{color:var(--muted);font-size:12px;margin-top:2px}
+.station{width:100%;display:grid;grid-template-columns:20px 1fr auto;gap:2px 10px;align-items:center;text-align:left;padding:11px 16px;border-top:1px solid var(--line)}
+.station:hover{background:var(--slate-2)}
+.station[aria-pressed=true]{background:var(--slate-2);box-shadow:inset 3px 0 0 var(--mist)}
+.station b{font-weight:600;font-stretch:88%;font-size:15px}
+.station .rain{text-align:right;font-size:14px}
+.station small{grid-column:2/-1;color:var(--muted);font-size:12px}
+.mark{width:16px;height:16px;display:block}
+
+.map{grid-area:map;position:relative;overflow:hidden;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pin{position:absolute;transform:translate(-12px,-12px);display:flex;align-items:center;gap:5px}
+.pin .mark{width:24px;height:24px;filter:drop-shadow(0 0 2px #000)}
+.pin span{font-stretch:78%;font-weight:600;font-size:14px;white-space:nowrap;text-shadow:0 0 3px #10181a,0 0 3px #10181a,0 0 6px #10181a}
+.pin.left{flex-direction:row-reverse;transform:translate(calc(-100% + 12px),-12px)}
+.pin[aria-pressed=true] span{background:var(--mist);color:var(--basalt);text-shadow:none;padding:1px 7px}
+.layers{position:absolute;top:12px;right:12px;display:flex;background:var(--slate);border:1px solid var(--line)}
+.layers button{padding:7px 12px;font-size:13px;color:var(--muted)}
+.layers button[aria-pressed=true]{background:var(--rain);color:#0e1a1f;font-weight:600}
+.legend{position:absolute;left:12px;bottom:12px;background:var(--slate);border:1px solid var(--line);padding:9px 12px;font-size:12px;display:grid;gap:7px}
+.keys{display:flex;gap:12px}.keys span{display:flex;gap:5px;align-items:center}.keys .mark{width:12px;height:12px}
+.ramp{height:8px;width:100%;background:linear-gradient(90deg,rgba(90,167,199,.12),#5AA7C7,#1f5f9e)}
+.ramp-row{display:flex;justify-content:space-between;color:var(--muted)}
+.note{position:absolute;right:12px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(27,35,38,.85);padding:3px 8px}
+
+.detail{grid-area:detail;background:var(--slate);border-left:1px solid var(--line);overflow-y:auto}
+.status{padding:16px;border-bottom:1px solid var(--line)}
+.status h1{font-size:26px;line-height:1.15;font-stretch:85%}
+.status p{color:var(--muted);font-size:13px;margin-bottom:12px}
+.banner{display:flex;align-items:center;gap:10px;padding:10px 12px;font-weight:700;font-size:17px}
+.banner .mark{width:22px;height:22px}.banner .mark *{fill:currentColor;stroke:none}
+.banner .mark text{display:none}
+.HIGH{background:var(--high);color:#fff}.MEDIUM{background:var(--medium);color:#17140a}.LOW{background:var(--low);color:#06180f}
+.block{padding:14px 16px;border-bottom:1px solid var(--line)}
+.block h2{margin-bottom:8px}
+dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px}
+dt{color:var(--muted)}dd{text-align:right;font-weight:600;display:flex;gap:6px;align-items:center;justify-content:flex-end}
+dd .mark{width:12px;height:12px}
+.actions{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;padding:9px;border:1px solid var(--contour)}
+.btn.primary{background:var(--rain);border-color:var(--rain);color:#0e1a1f;font-weight:700}
+.btn:disabled{opacity:.6;cursor:default}
+
+.time{grid-area:time;background:var(--basalt);border-top:1px solid var(--line);display:grid;grid-template-columns:272px 1fr;min-height:0}
+.time .head{border-right:1px solid var(--line)}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.day{display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:12px 14px;gap:8px;border-right:1px solid var(--line);min-height:0}
+.day header{all:unset;font-weight:600;font-size:13px}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:0}
+.bar i{display:block;width:100%;background:var(--rain)}
+.bar span{font-size:12px;color:var(--muted);margin-bottom:3px}
+.chip{display:flex;gap:6px;align-items:center;justify-content:center;font-weight:700;font-size:12px;padding:4px}
+.chip .mark{width:11px;height:11px}.chip .mark *{fill:currentColor;stroke:none}.chip .mark text{display:none}
+
+@media (max-width:1020px){
+  .app{height:auto;display:flex;flex-direction:column}
+  header{height:auto;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 0}
+  nav{width:100%;order:3;height:40px;overflow-x:auto}
+  nav button{padding:0 10px;white-space:nowrap}
+  .meta .clock{display:none}
+  .detail{order:1;border-left:0}.map{order:2;height:440px;flex-shrink:0}.list{order:3;overflow:visible}.time{order:4;display:block}
+  .time .head{border:0}
+  .days{grid-template-columns:repeat(5,minmax(112px,1fr));overflow-x:auto;height:170px}
+  .legend{max-width:calc(100% - 24px)}.note{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="brand">MyLandslide</span>
+    <nav aria-label="Main">
+      <button aria-current="page">Map</button><button>Analysis</button><button>Reports</button><button>Alerts</button>
+    </nav>
+    <div class="meta"><span class="sample">Mockup with sample data</span><span class="clock">Cameron Highlands, 16:11</span></div>
+  </header>
+
+  <aside class="list">
+    <div class="head"><h2>Stations</h2><p>Sorted by weather risk, with rain today</p></div>
+    <div id="stations"></div>
+  </aside>
+
+  <main class="map" id="map">
+    <canvas id="terrain" aria-hidden="true"></canvas>
+    <div id="pins"></div>
+    <div class="layers" role="group" aria-label="Map layer">
+      <button data-layer="terrain" aria-pressed="false">Terrain only</button>
+      <button data-layer="rain" aria-pressed="true">Rainfall</button>
+    </div>
+    <div class="legend">
+      <div class="keys" id="keys"></div>
+      <div id="rainKey"><div class="ramp"></div><div class="ramp-row"><span>Less rain</span><span>More rain</span></div></div>
+    </div>
+    <span class="note">Terrain and rainfall are illustrations</span>
+  </main>
+
+  <aside class="detail" aria-live="polite">
+    <div class="status">
+      <h1 id="name"></h1><p id="place"></p>
+      <div class="banner" id="banner"></div>
+    </div>
+    <section class="block"><h2>Why</h2><dl id="why"></dl></section>
+    <section class="block">
+      <h2>What to do</h2><p id="todo"></p>
+      <div class="actions"><button class="btn" id="ack">Acknowledge</button><button class="btn primary">Open station</button></div>
+    </section>
+    <section class="block"><h2>Conditions now</h2><dl id="now"></dl></section>
+  </aside>
+
+  <section class="time">
+    <div class="head"><h2 id="timeTitle"></h2><p>Bars show daily rainfall (mm). Labels show weather risk from the experimental model.</p></div>
+    <div class="days" id="days"></div>
+  </section>
+</div>
+
+<script>
+const H='HIGH', M='MEDIUM', L='LOW'
+const WORD={HIGH:'High',MEDIUM:'Medium',LOW:'Low'}
+const COLOR={HIGH:'#D8392C',MEDIUM:'#E0A02E',LOW:'#1FA86A'}
+// shape + colour, so risk never depends on colour alone
+const mark = r => {
+  const shape = r===H ? '<path d="M8 1 15.5 14.5H.5Z"/>' : r===M ? '<path d="M8 .8 15.2 8 8 15.2.8 8Z"/>' : '<circle cx="8" cy="8" r="6.5"/>'
+  return `<svg class="mark" viewBox="0 0 16 16" fill="${COLOR[r]}" stroke="#10181a" stroke-width="1" aria-hidden="true">${shape}</svg>`
+}
+// coordinates are real (frontend/lib/stations.ts); every reading below is sample data
+const S=[
+  {id:'MYVA',name:'Brinchang',lat:4.4927,lon:101.3842,elev:1537,slope:35,w:H,d:L,rain:[42,31,18,12,9],risk:[H,H,M,M,L],t:19.8,h:98},
+  {id:'CUSV',name:'Tanah Rata',lat:4.46627,lon:101.38606,elev:1426,slope:22,w:H,d:L,rain:[36,28,16,14,8],risk:[H,M,M,M,L],t:20.4,h:97},
+  {id:'SAMP',name:'Hulu Kinta',lat:4.58783,lon:101.345,elev:1298,slope:42,w:M,d:L,rain:[22,26,15,19,11],risk:[M,M,M,M,L],t:21.1,h:94,left:true},
+  {id:'NTUS',name:'Kuala Terla',lat:4.54,lon:101.39,elev:1638,slope:18,w:M,d:L,rain:[17,21,12,23,10],risk:[M,M,L,M,L],t:19.2,h:95},
+  {id:'RTTR',name:'Ringlet–Tanah Rata',lat:4.44472,lon:101.38264,elev:1133,slope:28,w:M,d:L,rain:[15,18,20,13,7],risk:[M,M,M,L,L],t:22.0,h:93,left:true},
+  {id:'BAKO',name:'Ringlet',lat:4.41796,lon:101.38679,elev:1129,slope:28,w:L,d:L,rain:[8,14,11,9,5],risk:[L,L,L,L,L],t:22.3,h:90},
+]
+const TODO={HIGH:'Inspect slopes and drainage near this station, and keep watching rainfall.',
+  MEDIUM:'Check drainage and review rainfall again later today.',
+  LOW:'Continue routine monitoring.'}
+const DAYS=['Today','Fri 27','Sat 28','Sun 29','Mon 30']
+const $=s=>document.querySelector(s)
+let sel='MYVA', rainOn=true
+const acked={}
+
+$('#stations').innerHTML=S.map(s=>`<button class="station" data-id="${s.id}">${mark(s.w)}<b>${s.name}</b><span class="rain">${s.rain[0]} mm</span><small>${WORD[s.w]} weather risk, ${WORD[s.d].toLowerCase()} deformation risk</small></button>`).join('')
+$('#pins').innerHTML=S.map(s=>`<button class="pin${s.left?' left':''}" data-id="${s.id}" aria-label="${s.name}, ${WORD[s.w]} weather risk">${mark(s.w)}<span>${s.name}</span></button>`).join('')
+$('#keys').innerHTML=[H,M,L].map(r=>`<span>${mark(r)}${WORD[r]} risk</span>`).join('')
+
+function render(){
+  const s=S.find(x=>x.id===sel)
+  document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===sel))
+  $('#name').textContent=s.name
+  $('#place').textContent=`${s.id}, ${s.elev} m above sea level, ${s.slope}° slope`
+  $('#banner').className='banner '+s.w
+  $('#banner').innerHTML=mark(s.w)+`${WORD[s.w]} weather risk`
+  const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`
+  $('#why').innerHTML=row('Weather',mark(s.w)+WORD[s.w])+row('Ground movement',mark(s.d)+WORD[s.d])+row('Rain today',s.rain[0]+' mm')
+  $('#todo').textContent=TODO[s.w]
+  $('#now').innerHTML=row('Temperature',s.t.toFixed(1)+' °C')+row('Humidity',s.h+'%')
+  $('#ack').textContent=acked[sel]?'Acknowledged':'Acknowledge'
+  $('#ack').disabled=!!acked[sel]
+  $('#timeTitle').textContent=`Next 5 days at ${s.name}`
+  const max=Math.max(...S.flatMap(x=>x.rain))   // one shared scale, so stations compare honestly
+  $('#days').innerHTML=DAYS.map((d,i)=>`<div class="day"><header>${d}</header><div class="bar"><span>${s.rain[i]} mm</span><i style="height:${s.rain[i]/max*70}%"></i></div><div class="chip ${s.risk[i]}">${mark(s.risk[i])}${WORD[s.risk[i]]}</div></div>`).join('')
+}
+
+/* ---- map: synthetic relief with contour lines, real station positions ---- */
+const LAT=4.503, LON=101.375
+function project(lat,lon,w,h){
+  const narrow=w<600             // on phones the legend spans the bottom, so keep pins above it
+  const k=(h-(narrow?190:110))/0.18   // pixels per degree, equal on both axes
+  return [w/2+(lon-LON)*k, h/2-(narrow?25:0)-(lat-LAT)*k]
+}
+const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)}
+function noise(x,y){
+  const xi=Math.floor(x),yi=Math.floor(y),f=t=>t*t*(3-2*t),u=f(x-xi),v=f(y-yi)
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1)
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v
+}
+const height=(x,y)=>noise(x,y)*.62+noise(x*2.1+7,y*2.1+3)*.27+noise(x*4.3+2,y*4.3+9)*.11
+function draw(){
+  const box=$('#map'),c=$('#terrain'),w=box.clientWidth,h=box.clientHeight,dpr=window.devicePixelRatio||1
+  if(!w||!h)return
+  c.width=w*dpr;c.height=h*dpr
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0)
+  const step=4,nx=Math.ceil(w/step)+1,ny=Math.ceil(h/step)+1,z=[]
+  for(let j=0;j<=ny;j++){z[j]=[];for(let i=0;i<=nx;i++)z[j][i]=height((i*step-w/2)/190+11,(j*step-h/2)/190+5)}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){           // hillshade, lit from the north-west
+    const v=z[j][i], s=Math.max(-1,Math.min(1,((z[j][i+1]-v)+(z[j+1][i]-v))*24))
+    g.fillStyle=`rgb(${38+v*34+s*22},${52+v*38+s*24},${50+v*30+s*22})`
+    g.fillRect(i*step,j*step,step,step)
+  }
+  for(let n=1,lv=.16;lv<.9;lv+=.035,n++){                // contour lines (marching squares)
+    g.beginPath()
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const a=z[j][i],b=z[j][i+1],cc=z[j+1][i+1],d=z[j+1][i],p=[]
+      const cut=(v1,v2,x1,y1,x2,y2)=>{if((v1<lv)!==(v2<lv)){const t=(lv-v1)/(v2-v1);p.push([(x1+(x2-x1)*t)*step,(y1+(y2-y1)*t)*step])}}
+      cut(a,b,i,j,i+1,j);cut(b,cc,i+1,j,i+1,j+1);cut(d,cc,i,j+1,i+1,j+1);cut(a,d,i,j,i,j+1)
+      for(let k=0;k+1<p.length;k+=2){g.moveTo(...p[k]);g.lineTo(...p[k+1])}
+    }
+    const major=n%5===0
+    g.strokeStyle=major?'rgba(196,212,196,.5)':'rgba(160,178,164,.24)';g.lineWidth=major?1.2:.7;g.stroke()
+  }
+  if(rainOn)S.forEach(s=>{                               // rainfall: one blue hue only
+    const [x,y]=project(s.lat,s.lon,w,h),r=70+s.rain[0]*2.4,gr=g.createRadialGradient(x,y,0,x,y,r)
+    gr.addColorStop(0,`rgba(60,150,215,${.1+s.rain[0]/42*.5})`);gr.addColorStop(1,'rgba(60,150,215,0)')
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()
+  })
+  document.querySelectorAll('.pin').forEach(el=>{
+    const s=S.find(x=>x.id===el.dataset.id),[x,y]=project(s.lat,s.lon,w,h)
+    el.style.left=x+'px';el.style.top=y+'px'
+  })
+}
+
+document.addEventListener('click',e=>{
+  const st=e.target.closest('[data-id]'), ly=e.target.closest('[data-layer]')
+  if(st){sel=st.dataset.id;render()}
+  if(ly){rainOn=ly.dataset.layer==='rain'
+    document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',b===ly))
+    $('#rainKey').hidden=!rainOn;draw()}
+  if(e.target.id==='ack'){acked[sel]=true;render()}
+})
+new ResizeObserver(draw).observe($('#map'))
+render();draw()
+</script>
+</body>
+</html>
