@@ -113,7 +113,7 @@ export default function AIAnalysis() {
     <div style={{ minHeight:'100vh', background:C.surfaceDeep, fontFamily:"'IBM Plex Sans','Segoe UI',sans-serif", color:C.textPrimary }}>
 
       {/* Header */}
-      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
+      <div className="rsp-header" style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
           <button onClick={()=>router.push('/')} style={{ display:'flex', alignItems:'center', gap:5, background:C.surfaceElevated, color:C.textSecondary, border:`1px solid ${C.border}`, padding:'6px 10px', fontSize:9, fontWeight:700, letterSpacing:'0.08em', cursor:'pointer', fontFamily:"'IBM Plex Mono',monospace" }}>
             <ArrowLeft size={11}/> COMMAND CENTER
@@ -150,7 +150,7 @@ export default function AIAnalysis() {
       </div>
 
       {/* 3-panel layout */}
-      <div style={{ display:'grid', gridTemplateColumns:'260px 1fr', gap:1, background:C.border, minHeight:'calc(100vh - 110px)' }}>
+      <div className="rsp-analysis" style={{ display:'grid', gridTemplateColumns:'260px 1fr', gap:1, background:C.border, minHeight:'calc(100vh - 110px)' }}>
 
         {/* LEFT: Contributions */}
         <Panel style={{ display:'flex', flexDirection:'column', gap:0 }}>

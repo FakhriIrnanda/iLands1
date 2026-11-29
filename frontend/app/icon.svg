@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#07111B"/>
+  <!-- slope -->
+  <path d="M6 52 27 17q2-3 4 0l8 13 4-5q2-2 3.500 0L58 52q1 2-1.500 2h-49Q5 54 6 52Z" fill="#4FA8E8"/>
+  <!-- sensor on the slope; the dark ring keeps it separate at 16px -->
+  <circle cx="23" cy="37" r="8.500" fill="#07111B"/>
+  <circle cx="23" cy="37" r="5" fill="#FFFFFF"/>
+</svg>

@@ -335,7 +335,7 @@ export default function AlertsLogs() {
     <div style={{ minHeight:'100vh', background:C.surfaceDeep, fontFamily:"'IBM Plex Sans','Segoe UI',sans-serif", color:C.textPrimary, display:'flex', flexDirection:'column' }}>
 
       {/* ── Header ── */}
-      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexShrink:0 }}>
+      <div className="rsp-header" style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexShrink:0 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
           <button onClick={()=>router.push('/')} style={{
             display:'flex', alignItems:'center', gap:5,
@@ -356,7 +356,7 @@ export default function AlertsLogs() {
         </div>
 
         {/* Summary ribbon */}
-        <div style={{ display:'flex', alignItems:'center', gap:1 }}>
+        <div className="rsp-ribbon" style={{ display:'flex', alignItems:'center', gap:1 }}>
           {[
             { label:'TOTAL',    val:counts.total,    color:C.textSecondary },
             { label:'ACTIVE',   val:counts.active,   color:counts.active>0?C.critical:C.textSecondary },
@@ -398,10 +398,10 @@ export default function AlertsLogs() {
       </div>
 
       {activeTab === 'alerts' ? (
-        <div style={{ flex:1, display:'flex', overflow:'hidden' }}>
+        <div className="rsp-stack" style={{ flex:1, display:'flex', overflow:'hidden' }}>
 
           {/* ── LEFT: Filters + search ── */}
-          <div style={{ width:220, background:C.surface, borderRight:`1px solid ${C.border}`, padding:'14px', display:'flex', flexDirection:'column', gap:12, flexShrink:0, overflowY:'auto' }}>
+          <div className="rsp-filters" style={{ width:220, background:C.surface, borderRight:`1px solid ${C.border}`, padding:'14px', display:'flex', flexDirection:'column', gap:12, flexShrink:0, overflowY:'auto' }}>
 
             {/* Search */}
             <div style={{ position:'relative' }}>
@@ -419,7 +419,7 @@ export default function AlertsLogs() {
             </div>
 
             {/* Status filter */}
-            <div>
+            <div className="rsp-chips">
               <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:6, fontFamily:"'IBM Plex Mono',monospace" }}>STATUS</div>
               {(['ALL','ACTIVE','RESOLVED'] as const).map(f => (
                 <button key={f} onClick={()=>setFilterStatus(f)} style={{
@@ -435,7 +435,7 @@ export default function AlertsLogs() {
             </div>
 
             {/* Severity filter */}
-            <div>
+            <div className="rsp-chips">
               <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:6, fontFamily:"'IBM Plex Mono',monospace" }}>SEVERITY</div>
               {['ALL','CRITICAL','WARNING','WATCH','NORMAL'].map(f => (
                 <button key={f} onClick={()=>setFilterSev(f)} style={{
@@ -455,7 +455,7 @@ export default function AlertsLogs() {
             </div>
 
             {/* Station filter */}
-            <div>
+            <div className="rsp-chips">
               <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:6, fontFamily:"'IBM Plex Mono',monospace" }}>STATION</div>
               <button onClick={()=>setFilterStn('ALL')} style={{
                 display:'block', width:'100%', textAlign:'left' as const,
@@ -513,7 +513,7 @@ export default function AlertsLogs() {
         /* ── AUDIT TRAIL tab (§9) ── */
         <div style={{ flex:1, display:'flex', overflow:'hidden' }}>
           <div style={{ flex:1, overflowY:'auto', padding:'0 0 20px' }}>
-            <div style={{ padding:'12px 18px', borderBottom:`1px solid ${C.border}`, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+            <div className="rsp-wrap" style={{ padding:'12px 18px', borderBottom:`1px solid ${C.border}`, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
               <div style={{ fontSize:9, color:C.textSecondary, fontFamily:"'IBM Plex Mono',monospace", letterSpacing:'0.08em' }}>
                 {audit.length} entries · Every AI assessment, operator action, and threshold change is logged (§9)
               </div>

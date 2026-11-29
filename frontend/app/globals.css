@@ -98,3 +98,28 @@ html body .theme-switch:focus-visible { outline: 2px solid var(--c-accent); outl
   }
   html, body { background: #fff !important; }
 }
+
+/* Phones: the Alerts, AI Analysis and Simulator pages are laid out with inline styles,
+   so these rules need !important to override them. */
+@media (max-width: 640px) {
+  .rsp-header { flex-wrap: wrap; }
+  .rsp-header > div:first-child { flex-wrap: wrap; }
+
+  /* Alerts: summary on its own row, filters above the list instead of beside it */
+  .rsp-ribbon { order: 1; width: 100%; }
+  .rsp-ribbon > div { flex: 1; padding: 0 2px !important; }
+  .rsp-ribbon > div:last-child { border-right: 0 !important; }
+  .rsp-stack { flex-direction: column; overflow: visible !important; }
+  .rsp-filters { width: 100% !important; border-right: 0 !important; border-bottom: 1px solid var(--c-border); }
+  .rsp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rsp-chips > div:first-child { width: 100%; margin-bottom: 0 !important; }
+  .rsp-chips > button { width: auto !important; margin: 0 !important; border-color: var(--c-border) !important; }
+  .rsp-wrap { flex-wrap: wrap; gap: 8px; }
+
+  /* AI Analysis: one column, with the current risk first */
+  .rsp-analysis { grid-template-columns: minmax(0, 1fr) !important; min-height: 0 !important; }
+  .rsp-analysis > :last-child { order: -1; }
+
+  /* Simulator: the three scenario cards go one under another */
+  .rsp-scenarios { grid-template-columns: minmax(0, 1fr) !important; }
+}

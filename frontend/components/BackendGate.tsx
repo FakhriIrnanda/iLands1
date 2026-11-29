@@ -1,16 +1,20 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { GATE_KEY } from '@/lib/gateKey'
 
-const DURATION_S = 20
+const DURATION_S = 20 // longest the screen can stay up
+const MIN_S = 4 // shortest, so the screen can be seen even when the server is already awake
+const FINISH_MS = 400 // how long the completed state stays visible
 const POLL_MS = 2_000
 const SWEEP_S = 4
 
+// `until` is the share of the progress bar at which each step is ticked.
 const STEPS = [
-  { until: 4, text: 'Contacting prediction server' },
-  { until: 9, text: 'Waking up the server' },
-  { until: 15, text: 'Loading machine-learning model' },
-  { until: DURATION_S, text: 'Preparing dashboard' },
+  { until: 0.2, text: 'Contacting prediction server' },
+  { until: 0.45, text: 'Waking up the server' },
+  { until: 0.75, text: 'Loading machine-learning model' },
+  { until: 1, text: 'Preparing dashboard' },
 ]
 
 // Decorative sensor points: angle (degrees clockwise from the top) and distance from the centre (% of radius).
@@ -33,6 +37,8 @@ const CONTOURS = [
 ]
 
 const CSS = `
+        /* set by the script in layout.tsx, so a skipped screen is never painted while JavaScript loads */
+        :root[data-gate='skip'] .gate{display:none}
         .gate{position:fixed;inset:0;z-index:9999;overflow-y:auto;display:flex;flex-direction:column;align-items:center;
           background:radial-gradient(ellipse at 50% 30%,var(--c-surface) 0%,var(--c-deep) 68%);color:var(--c-text);
           padding:24px 16px;font-family:'IBM Plex Sans',system-ui,sans-serif}
@@ -81,10 +87,10 @@ const CSS = `
 `
 
 /**
- * Full-screen loading screen shown on every page load, for exactly DURATION_S seconds.
- * - Polls /api/health in the meantime, which wakes the backend (HF Space) and reports whether it answered.
- * - Enters the dashboard when the time is up, even if the backend is still asleep.
- * - Client-side navigation keeps the layout mounted, so the screen does not come back between pages.
+ * Full-screen loading screen shown when the app is first opened in a tab.
+ * - Stays at least MIN_S seconds, and longer while /api/health says the backend (HF Space) is still asleep.
+ * - After DURATION_S it enters the dashboard anyway.
+ * - Once it has finished with the backend awake, reloads in the same tab skip it.
  */
 export default function BackendGate({ children }: { children: React.ReactNode }) {
   const [done, setDone] = useState(false)
@@ -92,16 +98,30 @@ export default function BackendGate({ children }: { children: React.ReactNode })
   const [serverReady, setServerReady] = useState(false)
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem(GATE_KEY) === '1') {
+        setDone(true)
+        return
+      }
+    } catch {}
+
     const start = Date.now()
     let stopped = false
+    let ready = false
     let retry: ReturnType<typeof setTimeout> | undefined
+    let leave: ReturnType<typeof setTimeout> | undefined
 
     const tick = setInterval(() => {
       const s = (Date.now() - start) / 1000
-      setElapsed(Math.min(s, DURATION_S))
-      if (s >= DURATION_S) {
+      setElapsed(s)
+      if (s >= DURATION_S || (ready && s >= MIN_S)) {
         clearInterval(tick)
-        setDone(true)
+        leave = setTimeout(() => {
+          if (ready) {
+            try { sessionStorage.setItem(GATE_KEY, '1') } catch {}
+          }
+          setDone(true)
+        }, FINISH_MS)
       }
     }, 100)
 
@@ -110,7 +130,10 @@ export default function BackendGate({ children }: { children: React.ReactNode })
         const r = await fetch('/api/health', { cache: 'no-store' })
         const j = await r.json()
         if (j.ok) {
-          if (!stopped) setServerReady(true)
+          if (!stopped) {
+            ready = true
+            setServerReady(true)
+          }
           return
         }
       } catch {}
@@ -122,15 +145,18 @@ export default function BackendGate({ children }: { children: React.ReactNode })
       stopped = true
       clearInterval(tick)
       clearTimeout(retry)
+      clearTimeout(leave)
     }
   }, [])
 
   if (done) return <>{children}</>
 
-  const pct = Math.floor((elapsed / DURATION_S) * 100)
-  const found = STEPS.findIndex(s => elapsed < s.until)
-  const current = found === -1 ? STEPS.length - 1 : found
-  const remaining = Math.max(Math.ceil(DURATION_S - elapsed), 0)
+  // the bar runs over MIN_S when the server is awake, and over DURATION_S while it is not
+  const total = serverReady ? MIN_S : DURATION_S
+  const progress = Math.min(elapsed / total, 1)
+  const pct = Math.floor(progress * 100)
+  const found = STEPS.findIndex(s => progress < s.until)
+  const current = found === -1 ? STEPS.length : found // past the last index = every step ticked
 
   return (
     <div className="gate">
@@ -167,7 +193,7 @@ export default function BackendGate({ children }: { children: React.ReactNode })
 
         <div className="progress">
           <div className="track" role="progressbar" aria-label="Loading dashboard" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-            <div style={{ width: `${(elapsed / DURATION_S) * 100}%` }} />
+            <div style={{ width: `${progress * 100}%` }} />
           </div>
           <span className="pct">{pct}%</span>
         </div>
@@ -184,7 +210,6 @@ export default function BackendGate({ children }: { children: React.ReactNode })
 
         <div className="gate-foot">
           <span role="status">{serverReady ? 'Server is ready' : 'Waiting for the server'}</span>
-          <span>Dashboard opens in {remaining}s</span>
         </div>
       </div>
     </div>

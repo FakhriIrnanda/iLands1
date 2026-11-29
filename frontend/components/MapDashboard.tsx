@@ -352,7 +352,7 @@ export default function MapDashboard() {
 
       <section className={css.bottom} ref={dockRef}>
         {drawer === 'weather' && (
-          <div className={css.drawer}><WeatherCharts wx={wx} loading={wxLoading} error={wxError} columns="repeat(auto-fit, minmax(300px, 1fr))" height={128} flush /></div>
+          <div className={css.drawer}><WeatherCharts wx={wx} loading={wxLoading} error={wxError} columns="repeat(auto-fit, minmax(min(300px, 100%), 1fr))" height={128} flush /></div>
         )}
         {drawer === 'movement' && (
           <div className={css.drawer}>

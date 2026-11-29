@@ -126,7 +126,7 @@ export default function SimPanel() {
       )}
 
       {/* ── Header ── */}
-      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexShrink:0 }}>
+      <div className="rsp-header" style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'12px 18px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexShrink:0 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
           <button onClick={()=>router.push('/')} style={{ display:'flex', alignItems:'center', gap:5, background:C.surfaceElevated, color:C.textSecondary, border:`1px solid ${C.border}`, padding:'6px 10px', fontSize:9, fontWeight:700, letterSpacing:'0.08em', cursor:'pointer', fontFamily:"'IBM Plex Mono',monospace" }}>
             <ArrowLeft size={11}/> COMMAND CENTER
@@ -183,7 +183,7 @@ export default function SimPanel() {
         {/* Scenario reference */}
         <Panel style={{ marginBottom:12 }}>
           <PanelHeader label="SCENARIO PARAMETERS REFERENCE"/>
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8 }}>
+          <div className="rsp-scenarios" style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8 }}>
             {SCENARIOS.map(sc => (
               <div key={sc.id} style={{ background:C.surfaceDeep, border:`1px solid ${fade(sc.color,'33')}`, padding:'12px' }}>
                 <div style={{ fontSize:10, fontWeight:700, color:sc.color, letterSpacing:'0.1em', marginBottom:4, fontFamily:"'IBM Plex Mono',monospace" }}>{sc.label}</div>
