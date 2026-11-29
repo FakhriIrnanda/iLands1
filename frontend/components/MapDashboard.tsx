@@ -57,7 +57,10 @@ function stationIcon(s: StationDef, level: StationRiskLevel | null, selected: bo
 }
 
 const FOCUS_ZOOM = 14          // close enough to separate neighbouring stations
-interface Focus { id: string; request: number }      // `request` changes on every click, so clicking again re-centres
+// One copy of the world only: no endless sideways looping. At MIN_ZOOM the world is 2048 px wide, enough to fill the screen
+const WORLD_BOUNDS: [[number, number], [number, number]] = [[-85.0511, -180], [85.0511, 180]]
+const MIN_ZOOM = 3
+interface Focus { id: string | null; request: number }   // id null = all stations. `request` changes on every click, so clicking again re-centres
 
 /** Space the floating panels take up on a wide screen, so the map can aim at the part left free. */
 const panelPadding = (dockHeight: number) => window.innerWidth > PHONE_PX
@@ -89,7 +92,7 @@ function MapCamera({ dockHeight, focus }: { dockHeight: number; focus: Focus | n
       else map.setView(centre, zoom, { animate: false })
     }
     const request = focus?.request ?? 0
-    const isNewRequest = request !== lastRequest.current      // includes going back to all stations (0)
+    const isNewRequest = request !== lastRequest.current      // includes going back to all stations
     lastRequest.current = request
     aim(isNewRequest)                     // animate only for a click; panel or window resizes just re-aim
     const onResize = () => aim(false)
@@ -117,7 +120,8 @@ export default function MapDashboard() {
   const [focus, setFocus] = useState<Focus | null>(null)
   const requests = useRef(0)
   const pick = useCallback((id: string) => { setPicked(id); setFocus({ id, request: ++requests.current }) }, [])
-  const showAll = () => setFocus(null)
+  // a new request even when no station was picked, so the button also resets a map that was only dragged or zoomed
+  const showAll = () => setFocus({ id: null, request: ++requests.current })
   const [drawer, setDrawer] = useState<'weather' | 'movement' | null>(null)
   const [movementView, setMovementView] = useState<MovementView>(DEMO_MOVEMENT_ENABLED ? 'live' : 'off')
   const [now, setNow] = useState(() => Date.now())
@@ -241,10 +245,11 @@ export default function MapDashboard() {
       </aside>
 
       <main className={css.map}>
-        <MapContainer center={[4.5, 101.375]} zoom={11} zoomSnap={0.25} zoomControl={false} style={{ position: 'absolute', inset: 0 }}>
+        <MapContainer center={[4.5, 101.375]} zoom={11} zoomSnap={0.25} zoomControl={false}
+          minZoom={MIN_ZOOM} maxBounds={WORLD_BOUNDS} maxBoundsViscosity={1} style={{ position: 'absolute', inset: 0 }}>
           {base === 'satellite' && SATELLITE_ENABLED
-            ? <TileLayer key="satellite" url={SATELLITE.url} maxZoom={SATELLITE.maxZoom} attribution={SATELLITE.attribution} />
-            : <TileLayer key="street" url={STREET.url} maxZoom={STREET.maxZoom} attribution={STREET.attribution} />}
+            ? <TileLayer key="satellite" noWrap url={SATELLITE.url} maxZoom={SATELLITE.maxZoom} attribution={SATELLITE.attribution} />
+            : <TileLayer key="street" noWrap url={STREET.url} maxZoom={STREET.maxZoom} attribution={STREET.attribution} />}
           {grid && overlay && <ImageOverlay url={overlay} bounds={gridBounds(grid)} opacity={layer.opacity} zIndex={300} />}
           {STATION_LIST.map(s => (
             <Marker key={s.id} position={[s.lat, s.lon]} icon={icons[s.id]} title={`${s.name}, ${levelOf(s.id) ? `${LEVEL_WORD[levelOf(s.id)!]} weather risk` : 'no risk level'}`}
@@ -258,9 +263,7 @@ export default function MapDashboard() {
         <button className={css.layerButton} aria-expanded={layerOpen} onClick={() => setLayerOpen(o => !o)}>
           <Layers size={12} /> MAP LAYER {layerOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </button>
-        {focus && (
-          <button className={css.allButton} onClick={showAll}><Maximize2 size={12} /> SHOW ALL STATIONS</button>
-        )}
+        <button className={css.allButton} onClick={showAll}><Maximize2 size={12} /> SHOW ALL STATIONS</button>
         {layerOpen && (
           <div className={css.layerMenu}>
             {SATELLITE_ENABLED && (
