@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { GATE_KEY } from '@/lib/gateKey'
 
 const DURATION_S = 20 // longest the screen can stay up
-const MIN_S = 4 // shortest, so the screen can be seen even when the server is already awake
+const MIN_S = 10 // shortest, so the screen can be seen even when the server is already awake
 const FINISH_MS = 400 // how long the completed state stays visible
 const POLL_MS = 2_000
 const SWEEP_S = 4
