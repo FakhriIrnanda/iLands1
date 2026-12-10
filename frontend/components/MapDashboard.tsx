@@ -1,23 +1,26 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { MapContainer, TileLayer, ImageOverlay, Marker, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { ChevronDown, ChevronUp, Layers, Maximize2 } from 'lucide-react'
 import { STATION_LIST, type StationDef } from '@/lib/stations'
 import { useStationRisk } from '@/lib/useStationRisk'
 import { useWeather } from '@/lib/useWeather'
 import { useWeatherGrid } from '@/lib/useWeatherGrid'
-import { renderOverlay, gridBounds, gridValues, sampleAt, stationPointValue, legendGradientCss, LAYER_VARS } from '@/lib/weatherLayers'
+import { useWeatherRegion } from '@/lib/useWeatherRegion'
+import { refGrid, type GridSet } from '@/lib/wxField'
+import WxLayers from '@/components/weather/WxLayers'
+import { WxPanel, WxLegend, WxTimeBar, NOW_HOUR, type WxVar } from '@/components/weather/WxControls'
 import { rainOutlook } from '@/lib/rainOutlook'
 import { sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
 import { RAIN_24H_MM } from '@/lib/weatherRisk'
-import { SATELLITE, STREET, SATELLITE_ENABLED } from '@/lib/basemaps'
+import { SATELLITE_ENABLED } from '@/lib/basemaps'
+import { useTheme } from '@/lib/useTheme'
 import { C, fade } from '@/lib/theme'
 import type { StationRisk, StationRiskLevel } from '@/lib/stationRisk'
 import type { StationRain } from '@/lib/stationCompare'
 import { WeatherCharts } from '@/components/weather/WeatherPanels'
-import MapLayerPanel, { DEFAULT_LAYER, type LayerSettings } from '@/components/weather/MapLayerPanel'
 import ThemeToggle from '@/components/ThemeToggle'
 import { RiskShape } from '@/components/RiskShape'
 import SiteClock from '@/components/SiteClock'
@@ -102,6 +105,7 @@ function MapCamera({ dockHeight, focus }: { dockHeight: number; focus: Focus | n
   return null
 }
 
+
 function Tag({ level }: { level: StationRiskLevel | null }) {
   return level
     ? <span className={`${css.tag} ${css[level]}`}><RiskShape level={level} />{LEVEL_WORD[level]}</span>
@@ -128,7 +132,12 @@ export default function MapDashboard() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t) }, [])
   const [layerOpen, setLayerOpen] = useState(false)
   const [base, setBase] = useState<'satellite' | 'street'>(SATELLITE_ENABLED ? 'satellite' : 'street')
-  const [layer, setLayer] = useState<LayerSettings>({ ...DEFAULT_LAYER, opacity: 0.55 })
+  const [theme] = useTheme()
+  const [wxVar, setWxVar] = useState<WxVar>('rain')
+  const [windOn, setWindOn] = useState(true)
+  const [windSpeed, setWindSpeed] = useState(1)
+  const [hour, setHour] = useState(NOW_HOUR)
+  const [playing, setPlaying] = useState(false)
   const [dockHeight, setDockHeight] = useState(110)
   const dockRef = useRef<HTMLElement>(null)
 
@@ -169,13 +178,21 @@ export default function MapDashboard() {
 
   // Map layer (weather grid overlay)
   const { grid, error: gridError } = useWeatherGrid()
-  const lead = layer.mode === 'forecast' ? layer.lead : 0
-  const overlay = useMemo(() => (grid && layer.visible ? renderOverlay(grid, layer.variable, lead) : null), [grid, layer.visible, layer.variable, lead])
-  const layerValue = useMemo(() => {
-    const exact = stationPointValue(wx, layer.variable, lead)
-    if (exact != null) return exact
-    return grid ? sampleAt(grid, gridValues(grid, layer.variable, lead), selected.lat, selected.lon) : null
-  }, [wx, grid, selected, layer.variable, lead])
+  const { grid: region } = useWeatherRegion()
+  const set = useMemo<GridSet>(() => ({ fine: grid, region }), [grid, region])
+  const timeGrid = refGrid(set)
+  // nearest station to a clicked point, for the click card
+  const nearest = useCallback((lat: number, lon: number) => {
+    let best: { s: StationDef; km: number } | null = null
+    for (const st of STATION_LIST) {
+      const dy = (st.lat - lat) * 111.2, dx = (st.lon - lon) * 111.2 * Math.cos(lat * Math.PI / 180)
+      const km = Math.hypot(dx, dy)
+      if (!best || km < best.km) best = { s: st, km }
+    }
+    if (!best) return null
+    const lv = levelOf(best.s.id)
+    return { name: best.s.name, km: best.km, level: lv ? `${LEVEL_WORD[lv]} weather risk` : null }
+  }, [levelOf])
 
   const icons = useMemo(() => Object.fromEntries(STATION_LIST.map(s => [s.id, stationIcon(s, levelOf(s.id), s.id === selected.id)])), [levelOf, selected.id])
 
@@ -247,10 +264,7 @@ export default function MapDashboard() {
       <main className={css.map}>
         <MapContainer center={[4.5, 101.375]} zoom={11} zoomSnap={0.25} zoomControl={false}
           minZoom={MIN_ZOOM} maxBounds={WORLD_BOUNDS} maxBoundsViscosity={1} style={{ position: 'absolute', inset: 0 }}>
-          {base === 'satellite' && SATELLITE_ENABLED
-            ? <TileLayer key="satellite" noWrap url={SATELLITE.url} maxZoom={SATELLITE.maxZoom} attribution={SATELLITE.attribution} />
-            : <TileLayer key="street" noWrap url={STREET.url} maxZoom={STREET.maxZoom} attribution={STREET.attribution} />}
-          {grid && overlay && <ImageOverlay url={overlay} bounds={gridBounds(grid)} opacity={layer.opacity} zIndex={300} />}
+          {timeGrid && <WxLayers playing={playing} dark={theme === 'dark'} satellite={base === 'satellite' && SATELLITE_ENABLED} set={set} variable={wxVar} hour={hour} wind={windOn} windSpeed={windSpeed} nearest={nearest} />}
           {STATION_LIST.map(s => (
             <Marker key={s.id} position={[s.lat, s.lon]} icon={icons[s.id]} title={`${s.name}, ${levelOf(s.id) ? `${LEVEL_WORD[levelOf(s.id)!]} weather risk` : 'no risk level'}`}
               zIndexOffset={s.id === selected.id ? 1000 : 0} eventHandlers={{ click: () => pick(s.id), keypress: () => pick(s.id) }} />
@@ -275,23 +289,19 @@ export default function MapDashboard() {
                 </div>
               </div>
             )}
-            <MapLayerPanel s={layer} onChange={p => setLayer(prev => ({ ...prev, ...p }))}
-              grid={grid} gridError={gridError} stationName={selected.name} stationValue={layerValue} />
+            <WxPanel variable={wxVar} onVariable={setWxVar} wind={windOn} onWind={setWindOn} speed={windSpeed} onSpeed={setWindSpeed}
+              grid={grid} gridError={gridError} />
           </div>
         )}
       </div>
 
       <div className={css.legend}>
         <div className={css.keys}>{LEVELS.map(l => <span key={l} className={`${css.key} ${css[l]}`}><RiskShape level={l} />{LEVEL_WORD[l]} risk</span>)}</div>
-        {layer.visible && (
-          <div className={css.layerKey}>
-            <span>{LAYER_VARS[layer.variable].label}{layer.mode === 'forecast' ? `, +${layer.lead} h forecast` : layer.variable === 'rain' ? ', last 24 h' : ', now'} ({LAYER_VARS[layer.variable].unit})</span>
-            <i style={{ background: legendGradientCss(layer.variable) }} />
-            <span className={css.ends}><em>{LAYER_VARS[layer.variable].ticks[0]}</em><em>{LAYER_VARS[layer.variable].ticks.slice(-1)[0]}{LAYER_VARS[layer.variable].lastTickPlus ? '+' : ''}</em></span>
-          </div>
-        )}
+        <WxLegend variable={wxVar} wind={windOn} />
         {gridError && !grid && <span className={css.warn}>Weather layer unavailable</span>}
       </div>
+
+      <WxTimeBar grid={timeGrid} hour={hour} onHour={setHour} playing={playing} onPlaying={setPlaying} />
 
       <aside className={css.side} aria-live="polite">
         <div className={`${css.verdict} ${css[level ?? 'NONE']}`}>

@@ -2,11 +2,19 @@ import type { StationDef } from './stations'
 import type { StationRisk } from './stationRisk'
 import { fetchRfDays } from './weatherRf'
 import { fetchStationWeather } from './weather'
+import { getActiveEvent } from './simState'
+import { fakeRisk, SCENARIO_LEVEL } from './riskSimFake'
 
 // Server only. Weather risk for one station: the risk model level for today and the next 4 days.
 // If the model is unreachable, the old rain rule (20/50 mm per 24 h) is used instead and flagged in `basis`.
 // Used by both /api/weather-risk (dashboard, station page) and the report, so they always agree.
 export async function getStationRisk(s: StationDef): Promise<StationRisk | null> {
+  const real = await realStationRisk(s)
+  const sim = getActiveEvent(s.id)                  // a simulation (control at the bottom left) overrides the real level
+  return sim ? fakeRisk(SCENARIO_LEVEL[sim.type], real) : real
+}
+
+async function realStationRisk(s: StationDef): Promise<StationRisk | null> {
   try {
     const rf = await fetchRfDays(s.lat, s.lon)
     const today = rf.days[0]

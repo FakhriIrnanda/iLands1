@@ -60,6 +60,8 @@
 .keys { display: flex; flex-wrap: wrap; gap: 12px; }
 .key { display: inline-flex; align-items: center; gap: 5px; color: var(--level); font-weight: 600; }
 .layerKey { display: grid; gap: 3px; }
+.ticks { display: flex; justify-content: space-between; color: var(--c-muted); }
+.ticks em { font-style: normal; }
 .layerKey i { display: block; height: 8px; border-radius: 2px; }
 .ends { display: flex; justify-content: space-between; color: var(--c-muted); }
 .ends em { font-style: normal; }
@@ -177,4 +179,44 @@
   .day em svg { display: none; }
   .drawerButtons { flex-direction: row; }
   .drawerButtons button { min-width: 0; padding: 10px 4px; }
+}
+
+/* ── weather layers: panel, time bar, click card ── */
+.wxPanel { width: 236px; padding: 10px 12px 12px; font-size: 12px; color: var(--c-text); }
+.wxOpt { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; }
+.wxOpt small { margin-left: auto; font-size: 10px; color: var(--c-muted); }
+.radio { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--c-muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.radio[data-on='true'] { border-color: var(--c-accent); }
+.radio i { width: 5px; height: 5px; border-radius: 50%; background: var(--c-accent); }
+.wxSwitch { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; font-size: 12px; cursor: pointer; }
+.wxSwitch input, .wxSlider input { accent-color: var(--c-accent); }
+.wxSlider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--c-muted); }
+.wxSlider[data-off='true'] { opacity: 0.45; }
+.wxSlider input { flex: 1; min-width: 0; }
+.wxSlider b { width: 32px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--c-text); }
+.wxNote { margin-top: 10px; font-size: 10px; line-height: 1.5; color: var(--c-muted); }
+
+.timebar { position: absolute; z-index: 5; left: 548px; right: 374px; bottom: calc(var(--dock) + 24px); display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--c-glass); border: 1px solid var(--c-border); border-radius: 12px; box-shadow: var(--c-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.playBtn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--c-elevated); border: 1px solid var(--c-border); }
+.timeText { display: grid; min-width: 138px; font-size: 12px; line-height: 1.3; }
+.timeText span { font-size: 10px; color: var(--c-muted); }
+.timeSlider { position: relative; flex: 1; min-width: 80px; display: flex; align-items: center; }
+.timeSlider input { width: 100%; accent-color: var(--c-accent); }
+.timeSlider i { position: absolute; top: 50%; width: 2px; height: 14px; margin: -7px 0 0 -1px; background: var(--c-muted); opacity: 0.6; pointer-events: none; }
+.nowBtn { padding: 6px 10px; background: var(--c-elevated); border: 1px solid var(--c-border); border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; }
+.nowBtn:disabled { opacity: 0.4; cursor: default; }
+
+.probe :global(.leaflet-popup-content-wrapper) { background: var(--c-glass); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 12px; box-shadow: var(--c-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.probe :global(.leaflet-popup-tip) { background: var(--c-glass); border: 1px solid var(--c-border); }
+.probe :global(.leaflet-popup-content) { margin: 10px 12px; font-size: 12px; line-height: 1.5; }
+.probe :global(a.leaflet-popup-close-button) { color: var(--c-muted); }
+.probeHead { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; }
+.probeTime { margin-bottom: 6px; font-size: 10px; color: var(--c-muted); }
+.probeRow { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; }
+.probeRow span { color: var(--c-muted); }
+.probeNote { margin-top: 6px; font-size: 10px; color: var(--c-muted); }
+
+@media (max-width: 900px) {
+  .timebar { position: static; order: 3; }
+  .wxPanel { width: auto; }
 }

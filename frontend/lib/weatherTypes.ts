@@ -20,7 +20,7 @@ export interface WeatherGrid {
   lons: number[]                  // ascending
   // series[var][pointIndex][hourIndex]; pointIndex = latIdx * lons.length + lonIdx
   // hourIndex 0..167: 23 = now, 0..22 past, 24..167 forecast (+1h..+144h)
-  series: Record<VarKey, (number | null)[][]>
+  series: Record<VarKey | 'dir' | 'cloud', (number | null)[][]>   // dir = degrees wind comes FROM; cloud = %
 }
 export const GRID_NOW_IDX = 23
 export const GRID_HOURS = 168

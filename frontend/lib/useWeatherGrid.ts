@@ -19,7 +19,7 @@ export function useWeatherGrid() {
       }
     }
     load()
-    const iv = setInterval(load, 30 * 60 * 1000)
+    const iv = setInterval(load, 60 * 60 * 1000)
     return () => { cancelled = true; clearInterval(iv) }
   }, [])
 

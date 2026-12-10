@@ -2,12 +2,14 @@ import { fetchOpenMeteo } from './openMeteo'
 import { GRID_HOURS, GRID_NOW_IDX, type VarKey, type WeatherGrid } from './weatherTypes'
 
 // Server-side only. One Open-Meteo request for a 6×9 grid (~15 km spacing) around Cameron
-// Highlands, wide enough to cover a full-width map; cached in memory for 30 min so every
+// Highlands, wide enough to cover a full-width map; cached in memory for 1 h so every
 // browser shares a single upstream call. The model behind Open-Meteo is ~10–25 km, so a
 // finer grid would not add detail.
-const GRID_LATS = [4.10, 4.24, 4.38, 4.52, 4.66, 4.80]
-const GRID_LONS = [100.760, 100.912, 101.064, 101.216, 101.368, 101.520, 101.672, 101.824, 101.976]
-const TTL_MS = 30 * 60 * 1000
+// 13 x 13 points, 0.15° (~16 km) apart, centred on Cameron Highlands (4.5°N, 101.4°E). Wide enough that the map can fade
+// this grid smoothly into the coarse regional one, in a circle, rather than ending in a visible box.
+const GRID_LATS = Array.from({ length: 13 }, (_, i) => Math.round((3.6 + 0.15 * i) * 100) / 100)
+const GRID_LONS = Array.from({ length: 13 }, (_, i) => Math.round((100.5 + 0.15 * i) * 100) / 100)
+const TTL_MS = 60 * 60 * 1000   // 1 h keeps the daily Open-Meteo call count under the free allowance
 
 let cache: { at: number; data: WeatherGrid } | null = null
 let inflight: Promise<WeatherGrid> | null = null
@@ -19,7 +21,7 @@ async function fetchGrid(): Promise<WeatherGrid> {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p => p.lat).join(',')}` +
     `&longitude=${pts.map(p => p.lon).join(',')}` +
-    `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,visibility` +
+    `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover,visibility` +
     `&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur&past_days=1&forecast_days=7`
 
   const j = await fetchOpenMeteo(url, 60000)
@@ -45,10 +47,12 @@ async function fetchGrid(): Promise<WeatherGrid> {
     })
   }
 
-  const series: Record<VarKey, (number | null)[][]> = {
+  const series: Record<VarKey | 'dir' | 'cloud', (number | null)[][]> = {
     rain: locs.map(l => pick(l, 'precipitation')),
     temp: locs.map(l => pick(l, 'temperature_2m')),
     wind: locs.map(l => pick(l, 'wind_speed_10m')),
+    dir:  locs.map(l => pick(l, 'wind_direction_10m')),
+    cloud: locs.map(l => pick(l, 'cloud_cover')),
     rh:   locs.map(l => pick(l, 'relative_humidity_2m')),
     vis:  locs.map(l => pick(l, 'visibility', 0.001)), // m → km
   }

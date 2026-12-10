@@ -101,6 +101,17 @@ export default function SimPanel() {
     setLoading(false)
   }
 
+  const setAll = async (scenario: string) => {
+    setLoading(true)
+    await Promise.all(STATIONS.map(s => fetch('/api/simulate', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ stationId: s.id, action:'set', scenario }),
+    })))
+    await pollData()
+    setLoading(false)
+  }
+
   const resetAll = async () => {
     setLoading(true)
     await fetch('/api/simulate', {
@@ -200,6 +211,25 @@ export default function SimPanel() {
           </div>
         </Panel>
 
+        {/* All stations at once: LOW / MEDIUM / HIGH changes every page (map, station, alerts, analysis, report) */}
+        <Panel style={{ marginBottom:12 }}>
+          <PanelHeader label="SET ALL STATIONS AT ONCE"/>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6 }}>
+            {([['normal','LOW',C.normal],['medium','MEDIUM',C.warning],['landslide','HIGH',C.critical]] as const).map(([id, label, col]) => {
+              const all = STATIONS.every(s => (simState[s.id]?.type ?? null) === id)
+              return (
+                <button key={id} onClick={()=>setAll(id)} disabled={loading} style={{
+                  background: all ? fade(col,'15') : C.surfaceElevated, border:`1px solid ${all ? col : C.border}`,
+                  color: all ? col : C.textSecondary, padding:'10px 6px', cursor:'pointer', fontSize:10, fontWeight:700,
+                  letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace", opacity: loading ? 0.6 : 1,
+                }}>{label}</button>
+              )
+            })}
+            <button onClick={resetAll} disabled={loading} style={{ background:C.surfaceElevated, border:`1px solid ${C.border}`, color:C.textSecondary, padding:'10px 6px', cursor:'pointer', fontSize:10, fontWeight:700, letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace", opacity: loading ? 0.6 : 1 }}>REAL DATA</button>
+          </div>
+          <div style={{ fontSize:9, color:C.textSecondary, marginTop:8, lineHeight:1.5 }}>Then open the dashboard to see it. Rain, movement and sensor numbers are made up to match the level. Nothing is saved to a database.</div>
+        </Panel>
+
         {/* Station controls */}
         <Panel style={{ marginBottom:12 }}>
           <PanelHeader label="SET SCENARIO PER STATION" icon={<Satellite size={10} color={C.accent}/>}/>
@@ -263,6 +293,9 @@ export default function SimPanel() {
           </button>
           <button onClick={()=>router.push('/station/BAKO')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
             <Satellite size={11}/> SITE DETAIL →
+          </button>
+          <button onClick={()=>router.push('/')} style={{ gridColumn:'1 / -1', display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
+            <Activity size={11}/> OPEN DASHBOARD →
           </button>
         </div>
 
