@@ -68,7 +68,7 @@ export interface StationConfig {
 }
 
 // ─── Station Definitions ─────────────────────────────────────────────────────
-// Cameron Highlands GNSS Network — 6 monitoring stations
+// Cameron Highlands GNSS Network — 5 monitoring stations
 // Coordinates and names — update with actual survey values when available
 export const STATIONS: StationConfig[] = [
   {
@@ -95,15 +95,6 @@ export const STATIONS: StationConfig[] = [
     established : '2023-02-01',
     thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
     sensors     : { gnss: true, aws: false, tilt: true, soilMoisture: false, crackmeter: false },
-    hardware    : { receiver: 'TBD', antenna: 'TBD', firmware: 'TBD' },
-    connection  : { protocol: 'http', pollInterval: 300 },
-  },
-  {
-    id          : 'NTUS',
-    ...stationBase('NTUS'),
-    established : '2023-02-01',
-    thresholds  : { medium: 1.5, high: 4, vertMedium: 8, vertHigh: 20, zScore: 2.5 },
-    sensors     : { gnss: true, aws: true, tilt: true, soilMoisture: true, crackmeter: false },
     hardware    : { receiver: 'TBD', antenna: 'TBD', firmware: 'TBD' },
     connection  : { protocol: 'http', pollInterval: 300 },
   },

@@ -20,7 +20,7 @@
 
 ## Overview
 
-MyLandslide continuously monitors ground displacement at 6 GNSS stations in Cameron Highlands. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
+MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
 
 **Target users:** Geotechnical monitoring teams, regional disaster management authority (NADMA), and field operators.
 
@@ -94,7 +94,7 @@ Automatically generates a weekly monitoring report in PDF format.
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                     GNSS Receiver                       │
-│           (Cameron Highlands — 6 stations)              │
+│           (Cameron Highlands — 5 stations)              │
 └───────────────────────┬─────────────────────────────────┘
                         │ Raw signal (RTCM / RINEX / NMEA)
                         ▼
@@ -130,7 +130,6 @@ Automatically generates a weekly monitoring report in PDF format.
 | BAKO | Ringlet | Ringlet, Cameron Highlands | 4.41796 | 101.38679 | 1129 m |
 | CUSV | Tanah Rata | Tanah Rata, Cameron Highlands | 4.46627 | 101.38606 | 1426 m |
 | MYVA | Brinchang | Brinchang, Cameron Highlands | 4.4927 | 101.3842 | 1537 m |
-| NTUS | Kuala Terla | Kuala Terla, Cameron Highlands | 4.54 | 101.39 | 1638 m |
 | SAMP | Hulu Kinta | Hulu Kinta, Cameron Highlands | 4.58783 | 101.345 | 1298 m |
 | RTTR | Ringlet–Tanah Rata | Ringlet–Tanah Rata, Cameron Highlands | 4.44472 | 101.38264 | 1133 m |
 
@@ -143,7 +142,6 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 | BAKO | ✓ | ✓ | — | — | — |
 | CUSV | ✓ | ✓ | — | ✓ | — |
 | MYVA | ✓ | — | ✓ | — | — |
-| NTUS | ✓ | ✓ | ✓ | ✓ | — |
 | SAMP | ✓ | — | — | — | ✓ |
 | RTTR | ✓ | — | — | — | — |
 
@@ -164,7 +162,6 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 | Station | H-Vel MEDIUM | H-Vel HIGH | Vert MEDIUM | Vert HIGH |
 |---|---|---|---|---|
 | BAKO, CUSV, MYVA, RTTR | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
-| NTUS | 1.5 mm/day | 4 mm/day | 8 mm | 20 mm |
 | SAMP | 3 mm/day | 6 mm/day | 15 mm | 30 mm |
 
 ### Risk Score (0–100)

@@ -28,8 +28,6 @@ export const STATION_LIST: StationDef[] = [
     lat: 4.46627, lon: 101.38606, elevation: 1426, hazard: { slope: 22, ndvi: 0.71, geology: 'Sedimentary', road: 'Present', river: 'None' } },
   { id: 'MYVA', name: 'Brinchang',          place: 'Brinchang',          location: 'Brinchang, Cameron Highlands',
     lat: 4.4927,  lon: 101.3842, elevation: 1537,  hazard: { slope: 35, ndvi: 0.58, geology: 'Granite',     road: 'Present', river: 'Nearby 350m' } },
-  { id: 'NTUS', name: 'Kuala Terla',        place: 'Kuala Terla',        location: 'Kuala Terla, Cameron Highlands',
-    lat: 4.54,    lon: 101.39, elevation: 1638,     hazard: { slope: 18, ndvi: 0.74, geology: 'Alluvium',    road: 'Present', river: 'Nearby 100m' } },
   { id: 'SAMP', name: 'Hulu Kinta',         place: 'Hulu Kinta',         location: 'Hulu Kinta, Cameron Highlands',
     lat: 4.58783, lon: 101.345, elevation: 1298,   hazard: { slope: 42, ndvi: 0.49, geology: 'Ultramafic',  road: 'None',    river: 'Nearby 500m' } },
   { id: 'RTTR', name: 'Ringlet–Tanah Rata', place: 'Ringlet–Tanah Rata', location: 'Ringlet–Tanah Rata, Cameron Highlands',
