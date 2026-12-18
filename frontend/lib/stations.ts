@@ -2,7 +2,9 @@
  * Station list — the ONE place where station id, name and coordinates are written.
  * Everything else (map, weather, risk model, sensor config, panels, slope table) reads from here.
  *
- * To add a station: add one entry below, and put its GNSS file in public/data/<ID>_processed.csv.
+ * To add a station: add one entry below. If it already has ground movement records, put them in public/data/<ID>_processed.csv;
+ * a station with no records yet (planned, or waiting for its first live reading) shows "Awaiting live GNSS data".
+ * Then run `python3 scripts/fetch_terrain.py` from frontend/ to draw its terrain.
  * To rename or move a station: edit its entry. Nothing else needs to change.
  *
  * No Node-only imports here, so it is safe to use from both server code and client components.
@@ -10,28 +12,44 @@
 
 export interface SlopeHazard { slope: number; ndvi: number; geology: string; road: string; river: string }
 
+export type Region = 'Cameron Highlands' | 'Selangor'
+
 export interface StationDef {
   id: string                // matches the CSV filename prefix: public/data/<id>_processed.csv
+  region: Region            // the area this station belongs to
   name: string              // display name
   place: string             // short place label used in small panels
   location: string          // full location text
   lat: number               // WGS84
   lon: number               // WGS84
   elevation: number         // m above sea level: Open-Meteo / Copernicus DEM (90 m) at the coordinate; replace with a surveyed value when available
-  hazard: SlopeHazard       // static slope attributes used by the multi-source analysis
+  approxCoords?: true       // the coordinates are a placeholder (none were given); remove when the real ones are known
+  hazard?: SlopeHazard      // static slope attributes used by the multi-source analysis; absent = not surveyed yet
 }
 
 export const STATION_LIST: StationDef[] = [
-  { id: 'BAKO', name: 'Ringlet',            place: 'Ringlet',            location: 'Ringlet, Cameron Highlands',
+  { id: 'BAKO', region: 'Cameron Highlands', name: 'Ringlet',            place: 'Ringlet',            location: 'Ringlet, Cameron Highlands',
     lat: 4.41796, lon: 101.38679, elevation: 1129, hazard: { slope: 28, ndvi: 0.62, geology: 'Granite',     road: 'Present', river: 'Nearby 200m' } },
-  { id: 'CUSV', name: 'Tanah Rata',         place: 'Tanah Rata',         location: 'Tanah Rata, Cameron Highlands',
+  { id: 'CUSV', region: 'Cameron Highlands', name: 'Tanah Rata',         place: 'Tanah Rata',         location: 'Tanah Rata, Cameron Highlands',
     lat: 4.46627, lon: 101.38606, elevation: 1426, hazard: { slope: 22, ndvi: 0.71, geology: 'Sedimentary', road: 'Present', river: 'None' } },
-  { id: 'MYVA', name: 'Brinchang',          place: 'Brinchang',          location: 'Brinchang, Cameron Highlands',
+  { id: 'MYVA', region: 'Cameron Highlands', name: 'Brinchang',          place: 'Brinchang',          location: 'Brinchang, Cameron Highlands',
     lat: 4.4927,  lon: 101.3842, elevation: 1537,  hazard: { slope: 35, ndvi: 0.58, geology: 'Granite',     road: 'Present', river: 'Nearby 350m' } },
-  { id: 'SAMP', name: 'Hulu Kinta',         place: 'Hulu Kinta',         location: 'Hulu Kinta, Cameron Highlands',
+  { id: 'SAMP', region: 'Cameron Highlands', name: 'Hulu Kinta',         place: 'Hulu Kinta',         location: 'Hulu Kinta, Cameron Highlands',
     lat: 4.58783, lon: 101.345, elevation: 1298,   hazard: { slope: 42, ndvi: 0.49, geology: 'Ultramafic',  road: 'None',    river: 'Nearby 500m' } },
-  { id: 'RTTR', name: 'Ringlet–Tanah Rata', place: 'Ringlet–Tanah Rata', location: 'Ringlet–Tanah Rata, Cameron Highlands',
+  { id: 'RTTR', region: 'Cameron Highlands', name: 'Ringlet–Tanah Rata', place: 'Ringlet–Tanah Rata', location: 'Ringlet–Tanah Rata, Cameron Highlands',
     lat: 4.44472, lon: 101.38264, elevation: 1133, hazard: { slope: 28, ndvi: 0.62, geology: 'Granite',     road: 'Present', river: 'Nearby 200m' } },
+  { id: 'FT01',  region: 'Selangor', name: 'FT 1 Jalan Templer - Rawang',          place: 'Rawang',         location: 'Rawang, Selangor',
+    lat: 3.3188176,         lon: 101.5980723,       elevation: 188 },
+  { id: 'FT29',  region: 'Selangor', name: 'FT 29 Jalan Cyber Jaya - Putrajaya',   place: 'Putrajaya',      location: 'Putrajaya, Selangor',
+    lat: 2.95012879113161,  lon: 101.658810986682,  elevation: 45 },
+  { id: 'FT31',  region: 'Selangor', name: 'FT 31 Bangi Avenue',                   place: 'Bangi Avenue',   location: 'Bangi Avenue, Selangor',
+    lat: 2.8989036,         lon: 101.7953715,       elevation: 52 },
+  { id: 'FT55A', region: 'Selangor', name: 'FT 55 Batang Kali - Jalan Kuala Kubu', place: 'Batang Kali',    location: 'Batang Kali, Selangor',
+    lat: 3.4333,            lon: 101.6333,          elevation: 70, approxCoords: true },
+  { id: 'FT55B', region: 'Selangor', name: 'FT 55 Jalan Kuala Kubu - Gap',         place: 'Kuala Kubu Gap', location: 'Kuala Kubu Gap, Selangor',
+    lat: 3.5685383,         lon: 101.6969066,       elevation: 148 },
+  { id: 'FT68',  region: 'Selangor', name: 'FT 68 Jalan Gombak - Bentong',         place: 'Bentong',        location: 'Bentong, Selangor',
+    lat: 3.3388821,         lon: 101.7728524,       elevation: 521 },
 ]
 
 export const STATION_IDS: string[] = STATION_LIST.map(s => s.id)

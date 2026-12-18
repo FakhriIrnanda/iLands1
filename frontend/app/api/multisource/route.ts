@@ -223,7 +223,7 @@ function simulateSensors(score: number, slopeAngle: number) {
 // ─────────────────────────────────────────────
 // SLOPE HAZARD TABLE
 // ─────────────────────────────────────────────
-const SLOPE_HAZARD: Record<string, SlopeHazard> = Object.fromEntries(STATION_LIST.map(s => [s.id, s.hazard]))
+const SLOPE_HAZARD: Record<string, SlopeHazard> = Object.fromEntries(STATION_LIST.flatMap(s => s.hazard ? [[s.id, s.hazard] as const] : []))
 
 // ─────────────────────────────────────────────
 // HELPER: safe numeric average

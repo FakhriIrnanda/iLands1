@@ -194,7 +194,7 @@ export default function StationDetail() {
               </>
             )}
           </div>
-          <StationTerrain stationId={station.id} label={station.name} detail={`${station.elevation} m, slope ${station.hazard.slope}°`} />
+          <StationTerrain stationId={station.id} label={station.name} detail={`${station.elevation} m${station.hazard ? `, slope ${station.hazard.slope}°` : ''}`} />
         </section>
 
         <RainByHour wx={wx} error={wxError} />
@@ -311,10 +311,10 @@ export default function StationDetail() {
           <h2>SITE INFORMATION AND SOURCES</h2>
           <dl className={css.facts}>
             <div><dt>Elevation</dt><dd>{station.elevation} m</dd></div>
-            <div><dt>Slope angle</dt><dd>{station.hazard.slope}°</dd></div>
-            <div><dt>Geology</dt><dd>{station.hazard.geology}</dd></div>
-            <div><dt>River</dt><dd>{station.hazard.river}</dd></div>
-            <div><dt>Road</dt><dd>{station.hazard.road}</dd></div>
+            <div><dt>Slope angle</dt><dd>{station.hazard ? `${station.hazard.slope}°` : 'Not surveyed'}</dd></div>
+            <div><dt>Geology</dt><dd>{station.hazard ? `${station.hazard.geology}` : 'Not surveyed'}</dd></div>
+            <div><dt>River</dt><dd>{station.hazard ? `${station.hazard.river}` : 'Not surveyed'}</dd></div>
+            <div><dt>Road</dt><dd>{station.hazard ? `${station.hazard.road}` : 'Not surveyed'}</dd></div>
             <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Experimental model' : 'Backup rain rule'}</dd></div>
           </dl>
           <p className={css.hint}>Slope attributes still need a verified source. Weather is Open-Meteo model data, not gauge readings.</p>
