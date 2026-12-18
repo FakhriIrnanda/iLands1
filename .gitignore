@@ -25,3 +25,6 @@ services/ml/Model/model_regressor.pkl
 # training data & notebooks (not needed for deployment)
 /data/
 /train_model/
+
+# daily report output
+/frontend/reports/

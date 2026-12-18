@@ -20,7 +20,7 @@
 
 ## Overview
 
-MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
+MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
 
 **Target users:** Geotechnical monitoring teams, regional disaster management authority (NADMA), and field operators.
 
@@ -89,6 +89,23 @@ Automatically generates a weekly monitoring report in PDF format.
 
 ---
 
+### 7. Daily Report
+
+A report for every site, built from the live weather and the GNSS feed status. It lists, per site: weather feed status and the time of the latest data (Malaysia time), GNSS feed status, current readings, the weather risk now, rain forecast for the next 24, 48 and 72 hours with a level for each, alerts, and hours of missing data.
+
+- **Feed status.** Weather: `OK`, `STALE` (data older than 120 minutes) or `OFFLINE` (fetch failed). GNSS: `OK`, `STALE` (no reading for more than 7 days), `OFFLINE` (more than 30 days) or `AWAITING` (no reading yet). These thresholds are assumptions; they are constants at the top of `frontend/lib/dailyReport.ts`.
+- **Not known is never zero.** A forecast window with too little data, a failed fetch or a missing risk level prints `unavailable`, never `0 mm` or `LOW`.
+- **GNSS stays separate.** Weather risk is the verdict; GNSS never changes it. Stale GNSS feeds are summarised in one line, not as one alert per site; a GNSS anomaly alert needs a recent reading.
+- **Saved once a day.** `frontend/scripts/daily-report.sh` calls `POST /api/daily-report/run` and writes `frontend/reports/daily/<date>.md` and `.json` (the same date is overwritten). Schedule it at 07:00 Malaysia time with cron on the machine that runs the app (clock UTC+8; the app, and the model service for model-based levels, must be running):
+
+```cron
+0 7 * * * cd "<repo>/frontend" && REPORT_API_KEY=<key> scripts/daily-report.sh >> reports/cron.log 2>&1
+```
+
+The report is saved as files only; nothing is emailed. The job needs a filesystem it can write to, so it does not work on a read-only host such as Vercel.
+
+---
+
 ## System Architecture
 
 ```
@@ -132,6 +149,14 @@ Automatically generates a weekly monitoring report in PDF format.
 | MYVA | Brinchang | Brinchang, Cameron Highlands | 4.4927 | 101.3842 | 1537 m |
 | SAMP | Hulu Kinta | Hulu Kinta, Cameron Highlands | 4.58783 | 101.345 | 1298 m |
 | RTTR | Ringlet–Tanah Rata | Ringlet–Tanah Rata, Cameron Highlands | 4.44472 | 101.38264 | 1133 m |
+| FT01 | FT 1 Jalan Templer - Rawang | Rawang, Selangor | 3.3188176 | 101.5980723 | 188 m |
+| FT29 | FT 29 Jalan Cyber Jaya - Putrajaya | Putrajaya, Selangor | 2.95012879113161 | 101.658810986682 | 45 m |
+| FT31 | FT 31 Bangi Avenue | Bangi Avenue, Selangor | 2.8989036 | 101.7953715 | 52 m |
+| FT55A | FT 55 Batang Kali - Jalan Kuala Kubu | Batang Kali, Selangor | 3.4333 (approximate) | 101.6333 (approximate) | 70 m |
+| FT55B | FT 55 Jalan Kuala Kubu - Gap | Kuala Kubu Gap, Selangor | 3.5685383 | 101.6969066 | 148 m |
+| FT68 | FT 68 Jalan Gombak - Bentong | Bentong, Selangor | 3.3388821 | 101.7728524 | 521 m |
+
+**Selangor sites** are planned stations. They work like the Cameron Highlands stations (map, station page, AI analysis, alerts, simulation, ingest), with live weather and the weather risk model today. Until their first GNSS reading arrives, every ground-movement panel says *Awaiting live GNSS data*; a missing reading is never shown as a low risk or as 0. The first reading sent to `/api/ingest` switches a site to normal automatically. The FT55A coordinates are a placeholder (none were given) and its name is marked *approx. location* in reports. Slope, geology, river and road are not surveyed for these sites and show *Not surveyed*. The weather risk model was trained on Cameron Highlands data and is not validated for Selangor.
 
 Id, name, coordinates and elevation are defined once in `frontend/lib/stations.ts` (elevation from the Open-Meteo / Copernicus 90 m DEM; replace with surveyed values when available). Thresholds and sensors are in `frontend/lib/sensorConfig.ts`.
 
@@ -144,6 +169,7 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 | MYVA | ✓ | — | ✓ | — | — |
 | SAMP | ✓ | — | — | — | ✓ |
 | RTTR | ✓ | — | — | — | — |
+| FT01, FT29, FT31, FT55A, FT55B, FT68 | ✓ (planned) | — | — | — | — |
 
 ---
 
@@ -163,6 +189,7 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 |---|---|---|---|---|
 | BAKO, CUSV, MYVA, RTTR | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
 | SAMP | 3 mm/day | 6 mm/day | 15 mm | 30 mm |
+| FT01, FT29, FT31, FT55A, FT55B, FT68 (default, not tuned) | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
 
 ### Risk Score (0–100)
 
@@ -239,6 +266,9 @@ INGEST_API_KEY=your-secret-key-here
 
 # Model service URL (defaults to http://127.0.0.1:8000)
 WEATHER_RF_URL=http://127.0.0.1:8000
+
+# Key for the daily report job (POST /api/daily-report/run). Without it the endpoint refuses every request.
+REPORT_API_KEY=another-secret-key
 ```
 
 ---
@@ -257,6 +287,8 @@ WEATHER_RF_URL=http://127.0.0.1:8000
 | GET | `/api/weather-risk` | Weather risk per station (model, with a rain rule as backup) |
 | GET | `/api/station/[id]` | Historical detail for a station |
 | GET | `/api/report/[id]` | Data for the weekly report |
+| GET | `/api/daily-report` | Daily report for all sites as JSON; add `?format=md` for Markdown |
+| POST | `/api/daily-report/run` | Build and save today's report (requires `Authorization: Bearer <REPORT_API_KEY>`) |
 | POST | `/api/simulate` | Simulate a risk scenario |
 | GET | `/api/insight/[id]` | Latest AI insight for a station |
 
