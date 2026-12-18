@@ -3,6 +3,8 @@ import { parseStationCSV, getStationMeta, STATION_COORDS } from '@/lib/parseCSV'
 import { getRecentDailyRain } from '@/lib/openMeteo'
 import { getActiveEvent } from '@/lib/simState'
 import { isRecentRecord } from '@/lib/movementAge'
+import { stationDef } from '@/lib/stations'
+import { awaitingStationMeta } from '@/lib/awaitingGnss'
 
 // Live rain at the station (Open-Meteo): last 30 days incl. today, today's total, 7-day total and peak.
 // If Open-Meteo is unreachable the field is null and the page shows "unavailable" instead of invented numbers.
@@ -116,8 +118,27 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   const id = params.id.toUpperCase()
+  const def = stationDef(id)
+  if (!def) return NextResponse.json({ error: 'Station not found' }, { status: 404 })
   const meta = getStationMeta(id)
-  if (!meta) return NextResponse.json({ error: 'Station not found' }, { status: 404 })
+  if (!meta) {
+    // Known station, no ground movement records yet: weather stays live, everything from GNSS says so explicitly
+    return NextResponse.json({
+      meta: awaitingStationMeta(def),
+      awaitingGnss: true,
+      timeseries: [],
+      liveRain: await liveRain(id),
+      last30: [],
+      riskDistribution: null,
+      movementIsRecent: false,
+      simulationActive: !!getActiveEvent(id),
+      anomalyCount: 0,
+      totalDays: 0,
+      alerts: [],
+      systemStatus: null,
+      summary: null,
+    })
+  }
 
   const allRows = parseStationCSV(id)
   const rows = allRows.slice(-365).map((r) => ({

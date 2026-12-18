@@ -2,6 +2,7 @@
  * GET /api/live/[id]
  *
  * Returns the latest sensor reading for a station.
+ * A known station with no reading yet gets a 200 with awaitingGnss: true and current: null (never a risk level).
  * Reads from dataAdapter — works in both CSV mode and live mode.
  * No changes needed here when switching to real sensors.
  */
@@ -10,6 +11,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getLatestReading } from '@/lib/dataAdapter'
 import { dataStore } from '@/lib/dataStore'
 import { STATION_MAP } from '@/lib/sensorConfig'
+import { stationDef } from '@/lib/stations'
+import { awaitingLivePayload } from '@/lib/awaitingGnss'
 import { DATA_SOURCE } from '@/lib/dataAdapter'
 import { getActiveEvent } from '@/lib/simState'
 
@@ -96,7 +99,9 @@ export async function GET(
   const reading = await getLatestReading(id)
 
   if (!reading) {
-    return NextResponse.json({ error: 'No data available', station: id }, { status: 503 })
+    const def = stationDef(id)
+    if (!def) return NextResponse.json({ error: `Unknown station: ${id}` }, { status: 404 })
+    return NextResponse.json(awaitingLivePayload(def, DATA_SOURCE))
   }
 
   const staleness = dataStore.staleness(id)

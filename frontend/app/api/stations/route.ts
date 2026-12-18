@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
-import { STATION_IDS, getStationMeta } from '@/lib/parseCSV'
+import { getStationMeta } from '@/lib/parseCSV'
+import { STATION_LIST } from '@/lib/stations'
+import { awaitingStationMeta } from '@/lib/awaitingGnss'
 
 export async function GET() {
-  const stations = STATION_IDS.map((id) => getStationMeta(id)).filter(Boolean)
+  // Every station is listed; one with no ground movement records yet says awaitingGnss instead of being dropped
+  const stations = STATION_LIST.map(def => getStationMeta(def.id) ?? { ...awaitingStationMeta(def), awaitingGnss: true as const })
   return NextResponse.json({ stations, updatedAt: new Date().toISOString() })
 }
