@@ -25,6 +25,8 @@ function riskLabel(r: string) {
 
 import { STATION_LIST } from '@/lib/stations'
 import { useLiveData } from '@/lib/LiveDataContext'
+import { useStationRisk } from '@/lib/useStationRisk'
+import { displayRisk } from '@/lib/displayRisk'
 const STATIONS = STATION_LIST.map(s => ({ id: s.id, name: s.name, location: s.place }))
 
 function PanelHeader({ label, icon }: { label: string; icon?: React.ReactNode }) {
@@ -68,6 +70,8 @@ export default function AIAnalysis() {
   const [selectedId,  setSelectedId]  = useState('BAKO')
   const [multiData,   setMultiData]   = useState<any>(null)
   const { liveMap } = useLiveData()      // shared live readings (one poller for the whole app)
+  const { riskMap } = useStationRisk()   // weather risk, used while a site has no GNSS reading yet
+  const levelFor = (id: string) => displayRisk(liveMap[id], riskMap[id]?.level ?? null)
   const [predData,    setPredData]    = useState<any>(null)
   const [loading,     setLoading]     = useState(false)
   const [lastUpdate,  setLastUpdate]  = useState<Date|null>(null)
@@ -83,6 +87,7 @@ export default function AIAnalysis() {
   }, [])
 
   useEffect(() => {
+    setPredData(null)
     fetch(`/api/predict?id=${selectedId}&days=30`).then(r=>r.json()).then(setPredData).catch(()=>{})
   }, [selectedId])
 
@@ -90,8 +95,11 @@ export default function AIAnalysis() {
 
   const selectedStation = STATIONS.find(s=>s.id===selectedId)!
   const selectedLive    = liveMap[selectedId]
-  const selectedRisk    = selectedLive?.current?.risk ?? 'LOW'
-  const selectedCol     = riskColor(selectedRisk)
+  const selected        = levelFor(selectedId)
+  const selectedRisk    = selected.level                      // null = no level known: never shown as LOW
+  const selectedCol     = selectedRisk ? riskColor(selectedRisk) : C.textSecondary
+  const selectedHasGnss = !!selectedLive?.current
+  const selectedTag     = selectedRisk ? riskLabel(selectedRisk) + (selected.source === 'weather' ? ' (WEATHER)' : '') : (selectedLive ? 'AWAITING DATA' : '—')
 
   const siteData = multiData?.allData?.find((d:any)=>d.id===selectedId||d.meta?.id===selectedId)
   const baseScore = selectedLive?.current?.score ?? 0
@@ -103,11 +111,16 @@ export default function AIAnalysis() {
     { label:'+48h', risk:Math.min(100,baseScore+baseScore*0.28),   low:Math.max(0,baseScore-18), high:Math.min(100,baseScore+32) },
   ]
 
+  const RANK: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 }
   const networkRows = STATIONS.map(s => {
-    const live = liveMap[s.id]
-    const risk = live?.current?.risk ?? 'LOW'
-    return { ...s, risk, col:riskColor(risk), lbl:riskLabel(risk), score:live?.current?.score??0 }
-  }).sort((a,b)=>b.score-a.score)
+    const { level, source } = levelFor(s.id)
+    return {
+      ...s, level,
+      col: level ? riskColor(level) : C.textSecondary,
+      lbl: level ? riskLabel(level) + (source === 'weather' ? ' (WEATHER)' : '') : 'AWAITING DATA',
+      score: liveMap[s.id]?.current?.score ?? 0,
+    }
+  }).sort((a,b)=> (RANK[b.level ?? ''] ?? 0) - (RANK[a.level ?? ''] ?? 0) || b.score - a.score)
 
   return (
     <div style={{ minHeight:'100vh', background:C.surfaceDeep, fontFamily:"'IBM Plex Sans','Segoe UI',sans-serif", color:C.textPrimary }}>
@@ -138,7 +151,7 @@ export default function AIAnalysis() {
       {/* Station selector */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'10px 18px', display:'flex', gap:6, flexWrap:'wrap' }}>
         {STATIONS.map(s => {
-          const live=liveMap[s.id], risk=live?.current?.risk??'LOW', col=riskColor(risk), isAct=selectedId===s.id
+          const lv=levelFor(s.id).level, col=lv?riskColor(lv):C.textSecondary, isAct=selectedId===s.id
           return (
             <button key={s.id} onClick={()=>{ setSelectedId(s.id) }} style={{ display:'flex', alignItems:'center', gap:6, padding:'6px 12px', fontSize:9, fontWeight:700, letterSpacing:'0.06em', cursor:'pointer', fontFamily:"'IBM Plex Mono',monospace", background:isAct?C.surfaceElevated:'transparent', color:isAct?C.textPrimary:C.textSecondary, border:isAct?`1px solid ${col}`:`1px solid ${C.border}` }}>
               <span style={{ width:6, height:6, borderRadius:'50%', background:isAct?col:C.textSecondary, display:'inline-block' }}/>
@@ -157,7 +170,7 @@ export default function AIAnalysis() {
           <PanelHeader label="DATA SOURCES"/>
           <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:8, fontFamily:"'IBM Plex Mono',monospace" }}>SOURCE STATUS</div>
           {[
-            { label:'GNSS',         ok:true,  detail:selectedLive?`${Math.abs(selectedLive.current?.h_vel??0).toFixed(2)} mm/day`:'—' },
+            { label:'GNSS',         ok:selectedHasGnss, detail:selectedHasGnss?`${Math.abs(selectedLive.current.h_vel??0).toFixed(2)} mm/day`:(selectedLive?'Awaiting live GNSS data':'—') },
             { label:'RAINFALL',     ok:true,  detail:'Open-Meteo' },
             { label:'SOIL MOISTURE',ok:false, detail:'Sensor offline' },
             { label:'TILT SENSOR',  ok:false, detail:'Not installed' },
@@ -187,16 +200,18 @@ export default function AIAnalysis() {
           <div style={{ borderLeft:`3px solid ${selectedCol}`, background:`${fade(selectedCol,'08')}`, padding:'10px 14px', marginBottom:18, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
             <div>
               <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:4, fontFamily:"'IBM Plex Mono',monospace" }}>CURRENT RISK CLASS</div>
-              <div style={{ fontSize:18, fontWeight:700, color:selectedLive?selectedCol:C.textSecondary, letterSpacing:'0.06em', fontFamily:"'IBM Plex Mono',monospace" }}>{selectedLive?riskLabel(selectedRisk):'—'}</div>
+              <div style={{ fontSize:18, fontWeight:700, color:selectedCol, letterSpacing:'0.06em', fontFamily:"'IBM Plex Mono',monospace" }}>{selectedTag}</div>
             </div>
             <div style={{ textAlign:'right' }}>
               <div style={{ fontSize:8, color:C.textSecondary, marginBottom:2 }}>SCORE</div>
-              <div style={{ fontSize:28, fontWeight:800, color:selectedLive?selectedCol:C.textSecondary, fontFamily:"'IBM Plex Mono',monospace", lineHeight:1 }}>{selectedLive?.current?.score??'—'}</div>
+              <div style={{ fontSize:28, fontWeight:800, color:selectedCol, fontFamily:"'IBM Plex Mono',monospace", lineHeight:1 }}>{selectedLive?.current?.score??'—'}</div>
             </div>
           </div>
           <PanelHeader label="PREDICTION HORIZON"/>
-          <PredictionHorizonChart horizons={horizons} riskClass={selectedRisk}/>
-          {predData&&(
+          {selectedHasGnss
+            ? <PredictionHorizonChart horizons={horizons} riskClass={selectedRisk ?? 'LOW'}/>
+            : <div style={{ fontSize:10, color:C.textSecondary, lineHeight:1.6, padding:'8px 0' }}>{selectedLive ? 'Awaiting live GNSS data. The prediction horizon needs ground movement readings; the weather risk above is the current verdict.' : 'Loading…'}</div>}
+          {predData&&!predData.awaitingGnss&&(
             <div style={{ marginTop:16 }}>
               <div style={{ fontSize:8, color:C.textSecondary, letterSpacing:'0.1em', marginBottom:8, fontFamily:"'IBM Plex Mono',monospace" }}>30-DAY REGRESSION TREND</div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6 }}>

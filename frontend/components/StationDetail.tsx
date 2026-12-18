@@ -24,7 +24,8 @@ interface MovementRow {
   zscore_e: number; zscore_n: number; zscore_u: number
 }
 interface StationData {
-  meta: { latestDate: string }
+  awaitingGnss?: boolean                       // no ground movement records yet
+  meta: { latestDate: string | null }
   last30: MovementRow[]
   alerts: { date: string; trigger: string }[]
   liveRain: { daily: { date: string; rain: number }[]; fetchedAt: string } | null
@@ -126,13 +127,15 @@ export default function StationDetail() {
 
   const movement = data?.last30 ?? []
   const latestRow = movement[movement.length - 1]
-  const asOf = data ? longDate(data.meta.latestDate) : null
+  const asOf = data?.meta.latestDate ? longDate(data.meta.latestDate) : null
   const anomalies = (data?.alerts ?? []).slice(0, 5)
 
   // Weather is the verdict. Ground movement is meant to back it up, but the combining rule is not decided yet,
   // so this box only reports whether such a comparison could be made. It never changes the weather level.
   const support = !data
     ? { title: dataError ? 'Ground movement data unavailable' : 'Loading ground movement data…', text: '' }
+    : data.awaitingGnss
+      ? { title: 'Awaiting live GNSS data', text: 'No ground movement readings have been received for this site yet. The weather risk above is the current verdict.' }
     : data.movementIsRecent
       ? { title: 'Not combined yet', text: `Recent records exist (to ${asOf}), but the rule for comparing them with the weather risk has not been set. Open the ground movement section below.` }
       : { title: 'Cannot be assessed', text: `The latest ground movement record is from ${asOf}, too old to compare with today’s weather. This does not mean the slope is stable.` }
@@ -145,7 +148,7 @@ export default function StationDetail() {
           <Satellite size={14} color={C.accent} />
           <div>
             <div className={css.headerTitle}>SITE DETAIL</div>
-            <div className={css.headerSub}>{station.name}, Cameron Highlands</div>
+            <div className={css.headerSub}>{station.name}, {station.region}</div>
           </div>
         </div>
         <div className={css.headerRight}>
@@ -264,9 +267,9 @@ export default function StationDetail() {
 
         <section className={css.panel}>
           <details className={css.fold} onToggle={e => setMovementOpen(e.currentTarget.open)}>
-          <summary><h2>GROUND MOVEMENT</h2><span>{asOf ? `Records to ${asOf}, demo data. Open to see the chart and anomalies.` : 'Supporting data'}</span></summary>
+          <summary><h2>GROUND MOVEMENT</h2><span>{asOf ? `Records to ${asOf}, demo data. Open to see the chart and anomalies.` : data?.awaitingGnss ? 'Awaiting live GNSS data' : 'Supporting data'}</span></summary>
           <p className={css.hint}>{asOf ? `GNSS records to ${asOf} (demo dataset). Movement rate in mm per day, last ${movement.length} records.` : ''}</p>
-          {!movementOpen ? null : !data ? <p className={css.empty}>{dataError ? 'Ground movement data unavailable' : 'Loading ground movement…'}</p> : (
+          {!movementOpen ? null : !data ? <p className={css.empty}>{dataError ? 'Ground movement data unavailable' : 'Loading ground movement…'}</p> : data.awaitingGnss ? <p className={css.empty}>Awaiting live GNSS data. No ground movement readings have been received for this site yet.</p> : (
             <>
               <div className={css.move}>
                 <div className={css.chart}>
@@ -317,7 +320,7 @@ export default function StationDetail() {
             <div><dt>Road</dt><dd>{station.hazard ? `${station.hazard.road}` : 'Not surveyed'}</dd></div>
             <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Experimental model' : 'Backup rain rule'}</dd></div>
           </dl>
-          <p className={css.hint}>Slope attributes still need a verified source. Weather is Open-Meteo model data, not gauge readings.</p>
+          <p className={css.hint}>{station.hazard ? 'Slope attributes still need a verified source.' : 'Slope, geology, river and road have not been surveyed for this site yet.'} Weather is Open-Meteo model data, not gauge readings.</p>
         </footer>
       </main>
     </div>

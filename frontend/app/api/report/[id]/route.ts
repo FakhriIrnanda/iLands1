@@ -4,6 +4,7 @@ import { STATION_LIST } from '@/lib/stations'
 import { getStationRisk } from '@/lib/stationRiskServer'
 import { getRecentDailyRain } from '@/lib/openMeteo'
 import { checkNarrative } from '@/lib/reportNarrative'
+import { summariseMovement } from '@/lib/reportMovement'
 import { rainWindow, summaryFacts } from '@/lib/reportSummary'
 import type { ReportPayload, ReportStation } from '@/lib/reportTypes'
 
@@ -15,19 +16,7 @@ async function buildStation(s: (typeof STATION_LIST)[number]): Promise<ReportSta
     getRecentDailyRain(s.lat, s.lon, 30).then(r => r.daily).catch(e => { console.error('[report rain]', s.id, e); return null }),
   ])
   const rows = parseStationCSV(s.id)
-  const last7 = rows.slice(-7), prev7 = rows.slice(-14, -7)
-  const avg = (r: typeof rows) => {
-    const v = r.map(x => x.h_vel_mmday).filter((x): x is number => x !== null)
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
-  }
-  return {
-    id: s.id, name: s.name, risk, rain,
-    movement: {
-      start: last7[0]?.date ?? '', end: last7[last7.length - 1]?.date ?? '',
-      avgHVel: avg(last7) ?? 0, prevAvgHVel: avg(prev7),
-      anomalyDays: last7.filter(r => r.anomaly_any === 'YES').length,
-    },
-  }
+  return { id: s.id, name: s.name, risk, rain, movement: summariseMovement(rows) }
 }
 
 // ─── AI summary: weather only, from a fixed list of facts, rejected if it goes beyond them ───
@@ -71,7 +60,7 @@ export async function GET() {
   try {
     const stations = await Promise.all(STATION_LIST.map(buildStation))
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-    const movementEnd = stations.map(s => s.movement.end).sort().pop() ?? ''
+    const movementEnd = stations.map(s => s.movement?.end ?? '').sort().pop() ?? ''
     const anyWeather = stations.some(s => s.risk || rainWindow(s.rain, today, 7))
     const narrative = anyWeather
       ? await writeNarrative(summaryFacts(stations, today))

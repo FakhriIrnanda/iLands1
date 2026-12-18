@@ -60,7 +60,8 @@ export default function WeeklyReport() {
   const usingRule = stations.filter(s => s.risk?.basis === 'rain rule')
   const noRisk = stations.filter(s => !s.risk)
   const wettest = [...rows].filter(r => r.window).sort((a, b) => b.window!.total - a.window!.total)[0]
-  const currentMovement = stations.filter(s => s.movement.end === data?.movementEnd).length
+  const currentMovement = stations.filter(s => s.movement && s.movement.end === data?.movementEnd).length
+  const awaitingMovement = stations.filter(s => !s.movement).length
 
   return (
     <div className={css.page} style={themeVars}>
@@ -70,7 +71,7 @@ export default function WeeklyReport() {
           <FileText size={14} color={C.accent} />
           <div>
             <div className={css.headerTitle}>REPORTS</div>
-            <div className={css.headerSub}>Cameron Highlands monitoring network, demo system</div>
+            <div className={css.headerSub}>Cameron Highlands and Selangor monitoring network, demo system</div>
           </div>
         </div>
         <div className={`${css.headerRight} ${css.noPrint}`}>
@@ -98,7 +99,7 @@ export default function WeeklyReport() {
                 <div><dt>Most rain in the period</dt><dd>{wettest ? `${wettest.name}, ${wettest.window!.total} mm` : 'Unavailable'}</dd></div>
                 <div><dt>High on all 5 days</dt><dd>{noRisk.length === stations.length ? 'Unavailable' : `${stations.filter(s => highDays(s) === 5).length} stations`}</dd></div>
                 <div><dt>Stations with a risk level</dt><dd>{stations.length - noRisk.length} of {stations.length}</dd></div>
-                <div><dt>Ground movement</dt><dd>Latest record {date(data.movementEnd, true)}, {currentMovement} of {stations.length} stations</dd></div>
+                <div><dt>Ground movement</dt><dd>{data.movementEnd ? `Latest record ${date(data.movementEnd, true)}, ${currentMovement} of ${stations.length} stations` : 'No ground movement records yet'}{awaitingMovement ? `; ${awaitingMovement} awaiting live GNSS data` : ''}</dd></div>
               </dl>
               <div className={css.ai}>
                 <h2>AI SUMMARY</h2>
@@ -176,12 +177,14 @@ export default function WeeklyReport() {
                   </thead>
                   <tbody>
                     {stations.map(s => {
-                      const m = s.movement, other = m.end !== data.movementEnd
+                      const m = s.movement
+                      if (!m) return <tr key={s.id}><td className={css.name}>{s.name}</td><td colSpan={4}>Awaiting live GNSS data</td></tr>
+                      const other = m.end !== data.movementEnd
                       return (
                         <tr key={s.id}>
                           <td className={css.name}>{s.name}</td>
                           <td className={other ? css.other : undefined}>{date(m.start, true)} to {date(m.end, true)}{other ? ' (other period)' : ''}</td>
-                          <td className={css.num}>{m.avgHVel.toFixed(3)}</td>
+                          <td className={css.num}>{m.avgHVel === null ? '—' : m.avgHVel.toFixed(3)}</td>
                           <td className={css.num}>{m.prevAvgHVel === null ? '—' : m.prevAvgHVel.toFixed(3)}</td>
                           <td className={css.num}>{m.anomalyDays}</td>
                         </tr>

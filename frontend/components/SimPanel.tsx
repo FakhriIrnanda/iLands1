@@ -9,6 +9,8 @@ import ThemeToggle from '@/components/ThemeToggle'
 
 import { STATION_LIST } from '@/lib/stations'
 import { useLiveData } from '@/lib/LiveDataContext'
+import { useStationRisk } from '@/lib/useStationRisk'
+import { displayRisk } from '@/lib/displayRisk'
 const STATIONS = STATION_LIST.map(s => ({ id: s.id, name: s.name, location: s.place }))
 
 const SCENARIOS = [
@@ -68,6 +70,7 @@ export default function SimPanel() {
   const router = useRouter()
   const [simState, setSimState] = useState<Record<string,any>>({})
   const { liveMap: liveData, refresh: refreshLive } = useLiveData()      // shared live readings
+  const { riskMap } = useStationRisk()                                    // weather risk, shown while a site has no GNSS reading yet
   const [loading,  setLoading]  = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [fetchError, setFetchError] = useState<string|null>(null)
@@ -240,9 +243,10 @@ export default function SimPanel() {
               const current = simEv?.type ?? 'normal'
               const hvel    = live?.current?.h_vel?.toFixed(2) ?? '—'
               const score   = live?.current?.score ?? '—'
-              const risk    = live?.current?.risk ?? 'LOW'
-              const riskCol = risk==='HIGH'?C.critical:risk==='MEDIUM'?C.warning:C.normal
-              const riskLbl = risk==='HIGH'?'CRITICAL':risk==='MEDIUM'?'WARNING':'NORMAL'
+              const shown   = displayRisk(live, riskMap[s.id]?.level ?? null)
+              const risk    = shown.level                      // null = nothing known yet: shown as awaiting, never NORMAL
+              const riskCol = risk==='HIGH'?C.critical:risk==='MEDIUM'?C.warning:risk==='LOW'?C.normal:C.textSecondary
+              const riskLbl = (risk==='HIGH'?'CRITICAL':risk==='MEDIUM'?'WARNING':risk==='LOW'?'NORMAL':'AWAITING DATA') + (risk && shown.source==='weather' ? ' (WEATHER)' : '')
 
               return (
                 <div key={s.id} style={{ background:C.surfaceDeep, border:`1px solid ${C.border}`, padding:'12px 14px' }}>
