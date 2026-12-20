@@ -1,4 +1,5 @@
 import { fetchOpenMeteo } from './openMeteo'
+import { diskGet, diskSet } from './diskCache'
 import { GRID_HOURS, GRID_NOW_IDX, type VarKey, type WeatherGrid } from './weatherTypes'
 
 // Server-side only. One Open-Meteo request for a 6×9 grid (~15 km spacing) around Cameron
@@ -9,7 +10,7 @@ import { GRID_HOURS, GRID_NOW_IDX, type VarKey, type WeatherGrid } from './weath
 // this grid smoothly into the coarse regional one, in a circle, rather than ending in a visible box.
 const GRID_LATS = Array.from({ length: 13 }, (_, i) => Math.round((3.6 + 0.15 * i) * 100) / 100)
 const GRID_LONS = Array.from({ length: 13 }, (_, i) => Math.round((100.5 + 0.15 * i) * 100) / 100)
-const TTL_MS = 60 * 60 * 1000   // 1 h keeps the daily Open-Meteo call count under the free allowance
+const TTL_MS = 3 * 60 * 60 * 1000   // 3 h: 169 points per refresh is expensive, and the model only updates every few hours
 
 let cache: { at: number; data: WeatherGrid } | null = null
 let inflight: Promise<WeatherGrid> | null = null
@@ -60,10 +61,11 @@ async function fetchGrid(): Promise<WeatherGrid> {
 }
 
 export async function getWeatherGrid(): Promise<WeatherGrid> {
+  if (!cache) cache = diskGet<WeatherGrid>('grid')      // survives a server reload
   if (cache && Date.now() - cache.at < TTL_MS) return cache.data
   if (!inflight) {
     inflight = fetchGrid()
-      .then(data => { cache = { at: Date.now(), data }; return data })
+      .then(data => { cache = { at: Date.now(), data }; diskSet('grid', cache.at, data); return data })
       .catch(err => {
         // Serve the last good grid (its fetchedAt shows its age) rather than failing outright
         if (cache) return cache.data

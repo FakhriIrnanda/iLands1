@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/daily-report/run", "schedule": "30 0 * * *" }]
+}

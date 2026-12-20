@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { parseStationCSV, getStationMeta, STATION_IDS } from '@/lib/parseCSV'
-import { STATION_LIST, STATION_COORDS, type SlopeHazard } from '@/lib/stations'
+import { STATION_LIST, STATION_COORDS, stationDef, type SlopeHazard } from '@/lib/stations'
+import { getStationRisk } from '@/lib/stationRiskServer'
+import { awaitingStationMeta } from '@/lib/awaitingGnss'
 import { getRecentRain } from '@/lib/openMeteo'
 import { fetchRfDays } from '@/lib/weatherRf'
 import { getActiveEvent, SCENARIO_PARAMS } from '@/lib/simState'
@@ -223,7 +225,7 @@ function simulateSensors(score: number, slopeAngle: number) {
 // ─────────────────────────────────────────────
 // SLOPE HAZARD TABLE
 // ─────────────────────────────────────────────
-const SLOPE_HAZARD: Record<string, SlopeHazard> = Object.fromEntries(STATION_LIST.map(s => [s.id, s.hazard]))
+const SLOPE_HAZARD: Record<string, SlopeHazard> = Object.fromEntries(STATION_LIST.flatMap(s => s.hazard ? [[s.id, s.hazard] as const] : []))
 
 // ─────────────────────────────────────────────
 // HELPER: safe numeric average
@@ -246,7 +248,19 @@ export async function GET() {
     const rows   = parseStationCSV(sid)
 
     if (!rows.length) {
-      return { id: sid, meta, error: 'No data', latest: { risk: 'Low', score: 0 } }
+      // No ground movement records yet: report the live weather only. No GNSS risk, no score, never 'Low'.
+      const def = stationDef(sid)
+      if (!def) return { id: sid, meta, awaitingGnss: false as const, error: 'No data' }
+      let weather: { rain24: number | null; rain7d: number | null; rainSource: string } = { rain24: null, rain7d: null, rainSource: 'unavailable' }
+      try {
+        const r = await getRecentRain(def.lat, def.lon)
+        weather = { rain24: r.rain24, rain7d: r.rain7d, rainSource: 'Open-Meteo' }
+      } catch (e) { console.error('[multisource rain]', sid, e) }
+      const risk = await getStationRisk(def).catch(() => null)
+      return {
+        id: sid, meta: awaitingStationMeta(def), awaitingGnss: true as const,
+        weather, weatherLevel: risk?.level ?? null, weatherBasis: risk?.basis ?? null,
+      }
     }
 
     const last7   = rows.slice(-7)
@@ -333,7 +347,7 @@ export async function GET() {
       finalRiskLevel === 'Medium' ? 'WARNING'  : 'STABLE'
 
     return {
-      id: sid, meta,
+      id: sid, meta, awaitingGnss: false as const,
       latest: {
         risk:    finalRiskLevel,
         score:   finalScore,
@@ -403,26 +417,28 @@ export async function GET() {
   }))
 
   // ── NETWORK-LEVEL AGGREGATION ──
-  const criticalSites   = allData.filter(d => d.summary?.overallStatus === 'CRITICAL').length
-  const warningSites    = allData.filter(d => d.summary?.overallStatus === 'WARNING').length
-  const increasingSites = allData.filter(d => d.summary?.trend === 'Increasing').length
-  const totalAnomalyDays = allData.reduce((s, d) => s + (d.summary?.anomDays ?? 0), 0)
+  // Stations still awaiting their first GNSS data are listed in the response but left out of every GNSS-based figure
+  const gnssData = allData.filter(d => !d.awaitingGnss)
+  const criticalSites   = gnssData.filter(d => d.summary?.overallStatus === 'CRITICAL').length
+  const warningSites    = gnssData.filter(d => d.summary?.overallStatus === 'WARNING').length
+  const increasingSites = gnssData.filter(d => d.summary?.trend === 'Increasing').length
+  const totalAnomalyDays = gnssData.reduce((s, d) => s + (d.summary?.anomDays ?? 0), 0)
   const networkStatus: 'STABLE' | 'WARNING' | 'CRITICAL' =
     criticalSites > 0 ? 'CRITICAL' : warningSites > 1 ? 'WARNING' : 'STABLE'
 
-  const avgNetworkVel = allData.reduce((s, d) => s + Math.abs(d.summary?.avgVel7 ?? 0), 0) / allData.length
+  const avgNetworkVel = gnssData.reduce((s, d) => s + Math.abs(d.summary?.avgVel7 ?? 0), 0) / Math.max(1, gnssData.length)
 
   // ── AI NARRATIVE (Groq LLM or fallback mock) ──
   const prompt = `You are a senior geotechnical hazard analyst for the MyLandslide GNSS Landslide Monitoring System, Cameron Highlands, Malaysia.
 
 Network Status: ${networkStatus}
 Date: ${new Date().toLocaleDateString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}
-Critical sites: ${criticalSites}/${allData.length} | Warning sites: ${warningSites}/${allData.length} | Increasing movement: ${increasingSites}/${allData.length}
+Critical sites: ${criticalSites}/${gnssData.length} | Warning sites: ${warningSites}/${gnssData.length} | Increasing movement: ${increasingSites}/${gnssData.length}
 Total anomaly days across network (last 7d): ${totalAnomalyDays}
 Avg network H-velocity: ${avgNetworkVel.toFixed(3)} mm/day
 
 Per-site summary:
-${allData.map(d => `  ${d.meta?.name}: JKR Level ${d.classification?.jkrLevel}, H-vel=${d.summary?.avgVel7?.toFixed(3)}mm/day, Trend=${d.classification?.movementTrend}, Rainfall=${d.classification?.rainfallImpact}, P(48h)=${d.prediction?.h48}%`).join('\n')}
+${gnssData.map(d => `  ${d.meta?.name}: JKR Level ${d.classification?.jkrLevel}, H-vel=${d.summary?.avgVel7?.toFixed(3)}mm/day, Trend=${d.classification?.movementTrend}, Rainfall=${d.classification?.rainfallImpact}, P(48h)=${d.prediction?.h48}%`).join('\n')}
 
 JKR thresholds: Level1 <2mm/day (NORMAL), Level2 2-5mm/day (ALERT), Level3 5-10mm/day (WARNING), Level4 >10mm/day (DANGER)
 
@@ -442,17 +458,17 @@ Return ONLY valid JSON (no markdown, no explanation):
     networkStatus,
     overallRisk: criticalSites > 0 ? 'High' : warningSites > 0 ? 'Medium' : 'Low' as any,
     keyFindings: [
-      `${increasingSites} of ${allData.length} sites showing increasing displacement trend (JKR Level ${networkStatus === 'CRITICAL' ? '3–4' : networkStatus === 'WARNING' ? '2–3' : '1'})`,
+      `${increasingSites} of ${gnssData.length} sites showing increasing displacement trend (JKR Level ${networkStatus === 'CRITICAL' ? '3–4' : networkStatus === 'WARNING' ? '2–3' : '1'})`,
       `Network avg H-velocity: ${avgNetworkVel.toFixed(3)} mm/day — ${avgNetworkVel < 2 ? 'within JKR Level 1 threshold' : avgNetworkVel < 5 ? 'approaching JKR Level 2 threshold' : 'exceeds JKR Level 2 threshold'}`,
       `${totalAnomalyDays} anomaly station-days detected across network this week`,
     ],
-    rainfallAssessment: `Rainfall correlation ${allData.filter(d => d.weatherData?.rainfallCorr === 'Detected').length > 1 ? 'detected at multiple sites — elevated pore pressure risk' : 'not significant across network this period'}.`,
+    rainfallAssessment: `Rainfall correlation ${gnssData.filter(d => d.weatherData?.rainfallCorr === 'Detected').length > 1 ? 'detected at multiple sites — elevated pore pressure risk' : 'not significant across network this period'}.`,
     movementAssessment: `Overall displacement ${networkStatus === 'STABLE' ? 'within acceptable JKR Level 1 parameters' : 'elevated above JKR normal threshold, requiring increased monitoring'}.`,
-    prioritySite: [...allData].sort((a, b) => (b.latest?.score ?? 0) - (a.latest?.score ?? 0))[0]?.meta?.name ?? 'GNSS Site 5',
+    prioritySite: [...gnssData].sort((a, b) => (b.latest?.score ?? 0) - (a.latest?.score ?? 0))[0]?.meta?.name ?? 'GNSS Site 5',
     recommendation: totalAnomalyDays > 3
       ? 'Deploy field inspection within 24 hours to highest-risk sites and alert JKR district office.'
       : 'Maintain standard JKR monitoring cadence; prepare field team on standby for priority site.',
-    narrative: `The Cameron Highlands MyLandslide network reports ${networkStatus} conditions across ${allData.length} GNSS monitoring stations. ${increasingSites > 0 ? `Movement trends are increasing at ${increasingSites} site(s), with H-velocities exceeding JKR alert thresholds.` : 'No accelerating displacement detected — all sites within JKR Level 1 normal range.'} Multi-source correlation of GNSS velocity, antecedent rainfall, and geotechnical sensor data indicates ${networkStatus === 'STABLE' ? 'stable slope conditions across all monitored slopes' : 'elevated hazard potential requiring heightened monitoring response'}.`,
+    narrative: `The Cameron Highlands MyLandslide network reports ${networkStatus} conditions across ${gnssData.length} GNSS monitoring stations. ${increasingSites > 0 ? `Movement trends are increasing at ${increasingSites} site(s), with H-velocities exceeding JKR alert thresholds.` : 'No accelerating displacement detected — all sites within JKR Level 1 normal range.'} Multi-source correlation of GNSS velocity, antecedent rainfall, and geotechnical sensor data indicates ${networkStatus === 'STABLE' ? 'stable slope conditions across all monitored slopes' : 'elevated hazard potential requiring heightened monitoring response'}.`,
   }
 
   try {

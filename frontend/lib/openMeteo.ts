@@ -5,10 +5,21 @@
 //    costs one upstream request and the two always show the same numbers.
 //  * fetchOpenMeteo(url): GET with retries, because the connection to Open-Meteo sometimes times out.
 //
-// Responses are cached in memory for 30 min per coordinate, concurrent callers share one in-flight request,
-// and the last good response is reused if Open-Meteo fails.
+// Responses are cached in memory and in a file cache (lib/diskCache.ts, so a server reload does not refetch) for 30 min
+// per coordinate, concurrent callers share one in-flight request, and the last good response is reused if Open-Meteo fails.
+
+import { diskGet, diskSet } from './diskCache'
 
 const TTL_MS = 30 * 60 * 1000
+
+/** Memory first, then the file cache (which survives a server reload); a file hit is copied into memory. */
+function warm<T>(mem: Map<string, { at: number; data: T }>, key: string, diskKey: string): { at: number; data: T } | undefined {
+  const m = mem.get(key)
+  if (m) return m
+  const d = diskGet<T>(diskKey)
+  if (d) mem.set(key, d)
+  return d ?? undefined
+}
 
 const HOURLY = [
   'temperature_2m', 'relative_humidity_2m', 'precipitation',
@@ -40,7 +51,7 @@ const inflight = new Map<string, Promise<any>>()
 
 export async function getStationForecast(lat: number, lon: number): Promise<any> {
   const key = `${lat},${lon}`
-  const hit = cache.get(key)
+  const hit = warm(cache, key, `forecast:${key}`)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data
 
   let p = inflight.get(key)
@@ -50,7 +61,7 @@ export async function getStationForecast(lat: number, lon: number): Promise<any>
       `&hourly=${HOURLY}&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur` +
       `&past_days=8&forecast_days=7`
     p = fetchOpenMeteo(url)
-      .then(data => { data.__fetchedAt = new Date().toISOString(); cache.set(key, { at: Date.now(), data }); return data })   // keep the real download time
+      .then(data => { data.__fetchedAt = new Date().toISOString(); const at = Date.now(); cache.set(key, { at, data }); diskSet(`forecast:${key}`, at, data); return data })   // keep the real download time
       .catch(err => {
         if (hit) return hit.data          // serve the last good response rather than failing
         throw err
@@ -89,7 +100,7 @@ const archiveInflight = new Map<string, Promise<Record<string, number>>>()
  *  (the same product the risk model was trained on). Used where rain has to line up with GNSS dates. */
 export async function getDailyRainArchive(lat: number, lon: number, start: string, end: string): Promise<Record<string, number>> {
   const key = `${lat},${lon},${start},${end}`
-  const hit = archiveCache.get(key)
+  const hit = warm(archiveCache, key, `archive:${key}`)
   if (hit && Date.now() - hit.at < ARCHIVE_TTL_MS) return hit.data
   let p = archiveInflight.get(key)
   if (!p) {
@@ -103,7 +114,8 @@ export async function getDailyRainArchive(lat: number, lon: number, start: strin
         const v: (number | null)[] = j?.daily?.precipitation_sum ?? []
         t.forEach((d, i) => { out[d] = typeof v[i] === 'number' ? (v[i] as number) : 0 })
         if (!t.length) throw new Error('Open-Meteo archive returned no daily data')
-        archiveCache.set(key, { at: Date.now(), data: out })
+        const at = Date.now()
+        archiveCache.set(key, { at, data: out }); diskSet(`archive:${key}`, at, out)
         return out
       })
       .catch(err => { if (hit) return hit.data; throw err })
@@ -120,7 +132,7 @@ const recentDailyInflight = new Map<string, Promise<{ daily: { date: string; rai
 
 export async function getRecentDailyRain(lat: number, lon: number, days = 30): Promise<{ daily: { date: string; rain: number }[]; fetchedAt: string }> {
   const key = `${lat},${lon},${days}`
-  const hit = recentDailyCache.get(key)
+  const hit = warm(recentDailyCache, key, `recent-daily:${key}`)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data
   let p = recentDailyInflight.get(key)
   if (!p) {
@@ -133,7 +145,8 @@ export async function getRecentDailyRain(lat: number, lon: number, days = 30): P
         const v: (number | null)[] = j?.daily?.precipitation_sum ?? []
         if (!t.length) throw new Error('Open-Meteo returned no daily data')
         const data = { daily: t.map((d, i) => ({ date: d, rain: typeof v[i] === 'number' ? Math.round((v[i] as number) * 10) / 10 : 0 })), fetchedAt: new Date().toISOString() }
-        recentDailyCache.set(key, { at: Date.now(), data })
+        const at = Date.now()
+        recentDailyCache.set(key, { at, data }); diskSet(`recent-daily:${key}`, at, data)
         return data
       })
       .catch(err => { if (hit) return hit.data; throw err })

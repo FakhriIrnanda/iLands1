@@ -5,7 +5,7 @@ export interface ReportStation {
   name: string
   risk: StationRisk | null                                   // null = no level, never to be read as low
   rain: { date: string; rain: number }[] | null              // daily, oldest first, last entry is today
-  movement: { start: string; end: string; avgHVel: number; prevAvgHVel: number | null; anomalyDays: number }
+  movement: { start: string; end: string; avgHVel: number | null; prevAvgHVel: number | null; anomalyDays: number } | null   // null = no ground movement records yet (awaiting live GNSS data)
 }
 
 export interface ReportPayload {

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { parseStationCSV, getStationMeta } from '@/lib/parseCSV'
 import { getActiveEvent, SCENARIO_PARAMS } from '@/lib/simState'
 import { getDailyRainArchive } from '@/lib/openMeteo'
-import { STATION_COORDS } from '@/lib/stations'
+import { STATION_COORDS, stationDef } from '@/lib/stations'
 
 function linearRegression(y: number[]) {
   const n = y.length
@@ -37,7 +37,11 @@ export async function GET(req: Request) {
 
   const rows = parseStationCSV(id)
   const meta = getStationMeta(id)
-  if (!rows.length) return NextResponse.json({ error:'Station not found' }, { status:404 })
+  if (!rows.length) {
+    // A known station with no records yet is awaiting its first GNSS data, not missing
+    if (stationDef(id)) return NextResponse.json({ awaitingGnss: true })
+    return NextResponse.json({ error:'Station not found' }, { status:404 })
+  }
 
   const simEvent = getActiveEvent(id)
   const scen     = simEvent ? SCENARIO_PARAMS[simEvent.type as keyof typeof SCENARIO_PARAMS] : null

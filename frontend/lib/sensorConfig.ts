@@ -25,7 +25,7 @@ export interface StationConfig {
   lat         : number          // WGS84 latitude
   lon         : number          // WGS84 longitude
   elevation   : number          // Antenna elevation (m above MSL)
-  established : string          // ISO date when station was commissioned
+  established : string | null   // ISO date when station was commissioned; null = planned, not commissioned yet
 
   thresholds: {
     // Horizontal velocity thresholds (mm/day) — drives MEDIUM / HIGH risk
@@ -68,8 +68,21 @@ export interface StationConfig {
 }
 
 // ─── Station Definitions ─────────────────────────────────────────────────────
-// Cameron Highlands GNSS Network — 6 monitoring stations
+// Cameron Highlands GNSS Network — 5 monitoring stations, plus 6 planned Selangor and 3 planned Pahang stations (see plannedGnss below)
 // Coordinates and names — update with actual survey values when available
+// A planned station: GNSS only, default thresholds, not commissioned yet. It is accepted by /api/ingest from day one,
+// so its first live reading is all that is needed for it to show ground movement. Edit an entry here once its
+// sensors, thresholds or commissioning date are known.
+const plannedGnss = (id: string): StationConfig => ({
+  id,
+  ...stationBase(id),
+  established : null,
+  thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
+  sensors     : { gnss: true, aws: false, tilt: false, soilMoisture: false, crackmeter: false },
+  hardware    : { receiver: 'TBD', antenna: 'TBD', firmware: 'TBD' },
+  connection  : { protocol: 'http', pollInterval: 300 },
+})
+
 export const STATIONS: StationConfig[] = [
   {
     id          : 'BAKO',
@@ -99,15 +112,6 @@ export const STATIONS: StationConfig[] = [
     connection  : { protocol: 'http', pollInterval: 300 },
   },
   {
-    id          : 'NTUS',
-    ...stationBase('NTUS'),
-    established : '2023-02-01',
-    thresholds  : { medium: 1.5, high: 4, vertMedium: 8, vertHigh: 20, zScore: 2.5 },
-    sensors     : { gnss: true, aws: true, tilt: true, soilMoisture: true, crackmeter: false },
-    hardware    : { receiver: 'TBD', antenna: 'TBD', firmware: 'TBD' },
-    connection  : { protocol: 'http', pollInterval: 300 },
-  },
-  {
     id          : 'SAMP',
     ...stationBase('SAMP'),
     established : '2023-03-01',
@@ -125,6 +129,10 @@ export const STATIONS: StationConfig[] = [
     hardware    : { receiver: 'TBD', antenna: 'TBD', firmware: 'TBD' },
     connection  : { protocol: 'http', pollInterval: 300 },
   },
+  // Selangor (planned)
+  ...['FT01', 'FT29', 'FT31', 'FT55A', 'FT55B', 'FT68'].map(plannedGnss),
+  // Pahang (planned, added for the Dec 2026 rain warning)
+  ...['SLEM', 'PEKN', 'ROMP'].map(plannedGnss),
 ]
 
 // Quick lookup by ID

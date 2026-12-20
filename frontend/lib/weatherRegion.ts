@@ -1,13 +1,14 @@
 import { fetchOpenMeteo } from './openMeteo'
+import { diskGet, diskSet } from './diskCache'
 import { GRID_HOURS, GRID_NOW_IDX, type WeatherGrid } from './weatherTypes'
 
 // Server-side only. Coarse grid (2°, ~220 km) over Malaysia and Indonesia, for the wide view. The fine Cameron
-// grid (lib/weatherGrid.ts) is drawn on top of it. One Open-Meteo request, cached for 2 h: the models only
+// grid (lib/weatherGrid.ts) is drawn on top of it. One Open-Meteo request, cached for 6 h: the models only
 // update every 6 h, and a request this size costs a lot of the free allowance, so refreshing it more often
 // would be wasteful. Visibility is not requested (the map does not show it).
 export const REGION_LATS = Array.from({ length: 11 }, (_, i) => -12 + 2 * i)     // -12 .. 8
 export const REGION_LONS = Array.from({ length: 25 }, (_, i) => 94 + 2 * i)      // 94 .. 142
-const TTL_MS = 2 * 60 * 60 * 1000
+const TTL_MS = 6 * 60 * 60 * 1000   // 6 h: the models update every 6 h, and 275 points per refresh is expensive
 
 let cache: { at: number; data: WeatherGrid } | null = null
 let inflight: Promise<WeatherGrid> | null = null
@@ -54,10 +55,11 @@ async function fetchRegion(): Promise<WeatherGrid> {
 }
 
 export async function getWeatherRegion(): Promise<WeatherGrid> {
+  if (!cache) cache = diskGet<WeatherGrid>('region')      // survives a server reload
   if (cache && Date.now() - cache.at < TTL_MS) return cache.data
   if (!inflight) {
     inflight = fetchRegion()
-      .then(data => { cache = { at: Date.now(), data }; return data })
+      .then(data => { cache = { at: Date.now(), data }; diskSet('region', cache.at, data); return data })
       .catch(err => { if (cache) return cache.data; throw err })     // serve the last good grid rather than failing
       .finally(() => { inflight = null })
   }

@@ -155,7 +155,7 @@ export function inside(grid: WeatherGrid, lat: number, lon: number): boolean {
 export interface GridSet { fine: WeatherGrid | null; region: WeatherGrid | null }
 type Bounds = [[number, number], [number, number]]
 type GridBounds = Bounds
-// The fine grid fades into the coarse one in a circle, so no box edge shows. All six stations sit in the fully-fine core.
+// The fine grid fades into the coarse one in a circle, so no box edge shows. All five stations sit in the fully-fine core.
 
 /** The grid whose clock the time slider uses. */
 export const refGrid = (set: GridSet): WeatherGrid | null => set.fine ?? set.region
