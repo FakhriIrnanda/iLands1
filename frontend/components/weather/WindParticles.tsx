@@ -6,7 +6,7 @@ import { coverage, makeSampler, type GridSet } from '@/lib/wxField'
 
 // Wind particles drawn on a canvas inside the map. Same look as the standalone world map: thin trails
 // that fade out, coloured by speed. Speeds here are local (Cameron winds are mostly 0-6 m/s).
-const BASE_PX_PER_MS = 0.35     // screen pixels per frame per (m/s) at 1x
+const BASE_PX_PER_MS = 0.175     // screen pixels per frame per (m/s) at 1x
 const MAX_AGE = 90              // frames
 const FADE = 0.955              // lower = shorter trails
 export const WIND_COLOURS: [number, string][] = [

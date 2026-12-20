@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { DailyReport } from './dailyReport'
 import type { ReportStore, SnapshotMeta } from './reportStore'
-import { getSnapshot, getWeek, listSnapshots } from './dailyReportApi'
+import { getLatestSummary, getSnapshot, getWeek, listSnapshots } from './dailyReportApi'
 import { StorageNotConfiguredError } from './reportStoreDefault'
 
 const report: DailyReport = {
@@ -125,5 +125,33 @@ describe('getWeek', () => {
     const res = await getWeek(() => { throw new StorageNotConfiguredError('No storage configured: set BLOB_READ_WRITE_TOKEN') }, NOW)
     expect(res.status).toBe(500)
     expect((await res.json()).error).toContain('BLOB_READ_WRITE_TOKEN')
+  })
+})
+
+describe('getLatestSummary', () => {
+  const ids = ['2026-12-20T20', '2026-12-20T14', '2026-12-20T08', '2026-12-20T02', '2026-12-19T23', '2026-12-19T20', '2026-12-19T17', '2026-12-19T14', '2026-12-19T11']
+  const withSummaries = (by: Record<string, DailyReport['summary']>, n = ids.length) => store({
+    list: async () => ids.slice(0, n).map(id => ({ id, date: id.slice(0, 10), hour: id.slice(11) })),
+    get: vi.fn(async (id: string) => ({ ...report, generatedAt: `${id}:00:00.000Z`, summary: by[id] })),
+  })
+  const body = async (s: ReportStore) => (await getLatestSummary(() => s)).json()
+
+  it('says there are no reports', async () => {
+    expect(await body(withSummaries({}, 0))).toEqual({ id: null, builtAt: null, text: null, briefing: null, note: 'No reports yet.' })
+  })
+  it('takes the newest snapshot that has text', async () => {
+    const s = withSummaries({ '2026-12-20T20': { text: null, note: 'no answer' }, '2026-12-20T14': { text: 'hello', note: '' } })
+    expect(await body(s)).toEqual({ id: '2026-12-20T14', builtAt: '2026-12-20T14:00:00.000Z', text: 'hello', briefing: null, note: '' })
+  })
+  it('falls back to the note of the newest, looking at eight snapshots only', async () => {
+    const s = withSummaries({ '2026-12-20T20': { text: null, note: 'no answer' }, '2026-12-19T11': { text: 'old', note: '' } })
+    expect(await body(s)).toMatchObject({ id: '2026-12-20T20', text: null, note: 'no answer' })
+  })
+  it('explains reports saved before summaries', async () => {
+    expect((await body(withSummaries({}))).note).toBe('The report was saved before AI summaries existed.')
+  })
+  it('answers 500 when storage fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await getLatestSummary(() => { throw new Error('x') })).status).toBe(500)
   })
 })

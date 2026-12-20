@@ -2,6 +2,9 @@ import crypto from 'node:crypto'
 import type { DailyReport } from './dailyReport'
 import { collectDailyReport } from './dailyReportServer'
 import type { ReportStore } from './reportStore'
+import { SUMMARY_BUDGET_MS, writeSummary, type SummaryResult } from './aiSummary'
+import { groqChat } from './aiSummaryServer'
+import { buildBriefing, yesterdayOf } from './briefing'
 import { defaultStore, StorageNotConfiguredError } from './reportStoreDefault'
 
 // Server only. The handler behind /api/daily-report/run, which Vercel Cron (GET) or any scheduler (GET or POST) calls.
@@ -18,13 +21,42 @@ export interface RunDeps {
   secret: string | undefined
   collect: () => Promise<DailyReport>
   store: () => ReportStore          // a factory, so a missing-storage error is caught inside the handler
+  summarise: (report: DailyReport, budgetMs: number) => Promise<SummaryResult>
+  now: () => number
 }
+
+/** The function limit is 60 s: past this point the report is saved without asking the AI. */
+export const RUN_SUMMARY_CUTOFF_MS = 40000
 
 const defaultDeps = (): RunDeps => ({
   secret: process.env.CRON_SECRET,
   collect: () => collectDailyReport(),
   store: () => defaultStore(),
+  summarise: (report, budgetMs) => writeSummary(report, groqChat(process.env), budgetMs),
+  now: Date.now,
 })
+
+// The newest stored report of the day before; a problem here only means there is nothing to compare with
+async function yesterdayReport(store: ReportStore, date: string): Promise<DailyReport | null> {
+  try {
+    const meta = (await store.list()).find(m => m.date === yesterdayOf(date))
+    return meta ? await store.get(meta.id) : null
+  } catch (e) {
+    console.error('[daily-report yesterday]', e)
+    return null
+  }
+}
+
+// The summary is extra: nothing here may stop the report from being saved
+async function summaryFor(report: DailyReport, started: number, deps: RunDeps): Promise<SummaryResult> {
+  if (deps.now() - started > RUN_SUMMARY_CUTOFF_MS) return { text: null, note: 'Skipped: the report took too long to leave time for the AI.' }
+  try {
+    return await deps.summarise(report, SUMMARY_BUDGET_MS)
+  } catch (e) {
+    console.error('[daily-report summary]', e)
+    return { text: null, note: 'The AI summary could not be written.' }
+  }
+}
 
 export async function handleRun(req: Request, deps: RunDeps = defaultDeps()): Promise<Response> {
   if (!isAuthorised(req.headers.get('authorization'), deps.secret)) {
@@ -32,7 +64,10 @@ export async function handleRun(req: Request, deps: RunDeps = defaultDeps()): Pr
   }
   try {
     const store = deps.store()
+    const started = deps.now()
     const report = await deps.collect()
+    report.briefing = buildBriefing(report, await yesterdayReport(store, report.date))
+    report.summary = await summaryFor(report, started, deps)
     const meta = await store.put(report)
     return Response.json({ ok: true, id: meta.id, date: meta.date })
   } catch (e) {

@@ -292,8 +292,8 @@ export default function SimPanel() {
 
         {/* Quick nav */}
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-          <button onClick={()=>router.push('/multisource')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
-            <Brain size={11}/> AI ANALYSIS →
+          <button onClick={()=>router.push('/ai-summary')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
+            <Brain size={11}/> AI SUMMARY →
           </button>
           <button onClick={()=>router.push('/station/BAKO')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
             <Satellite size={11}/> SITE DETAIL →

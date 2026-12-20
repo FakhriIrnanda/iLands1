@@ -1,0 +1,20 @@
+name: Daily report
+
+# Builds and saves a report snapshot (with the AI summary) every 3 hours: 08:30, 11:30, 14:30 and so on, Malaysia time.
+# Needs the repository secret CRON_SECRET (same value as in Vercel). Optional repository variable APP_URL.
+on:
+  schedule:
+    - cron: '30 */3 * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the run endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://mylandslide.vercel.app' }}
+        run: |
+          curl --fail-with-body --show-error --silent --retry 2 --max-time 90 \
+            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/daily-report/run"

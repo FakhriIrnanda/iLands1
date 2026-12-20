@@ -32,7 +32,7 @@ MyLandslide continuously monitors ground displacement at 5 GNSS stations in Came
 
 The main page displays a Leaflet map with markers for each station. Risk status is conveyed visually through marker color and a pulsing animation for active critical conditions. A side panel shows the latest data summary for each station.
 
-- Real-time map with auto-refresh every 5 seconds
+- Map with auto-refresh every minute
 - Color-coded markers by risk level (green / orange / red)
 - Pulse animation when an anomaly is active
 - Station detail panel showing East, North, Up displacement values
@@ -48,13 +48,18 @@ Per-station detail page with historical charts and the latest readings.
 - Sensor status overview (GNSS, AWS, tiltmeter, soil moisture, crackmeter)
 - Station metadata: WGS84 coordinates, elevation, commissioning date
 
-### 3. AI Analysis
+### 3. AI Summary
 
-Trend view of station movement data. No AI model is used on this page; it is due to be redesigned.
+`/ai-summary` (`/multisource` redirects to it). Weather risk first, ground movement beside it.
 
-- **Current Risk Class** — level and score from the shared live (demo) readings
-- **Prediction Horizon** — demo projection of the current score for the next 6h, 12h, 24h, and 48h (not a model forecast)
-- **30-Day Regression** — movement trend (slope, R², peak score) with a rule-based text summary
+- **Today's briefing.** Calculated by the report job: a headline count, the three sites to watch (level, then forecast rain) and the sites whose level changed since yesterday.
+- **Network summary.** One or two sentences written by AI (Groq) from the weather figures of one report: level, rain past 24 h and the 24/48/72 h forecast per site. GNSS is not part of it. An automatic check rejects numbers that are not in the figures and wording about thresholds, causes, advice or safety; after two rejections no text is shown. It cannot prove a number is attached to the right site, so the page labels it as AI-written. The page shows the newest text of the last eight reports with its build time, or the reason there is none.
+- **Weather risk now** for the chosen site, with the model score on a Low / Medium / High bar and the model inputs for today. Selangor and Pahang carry a note that the model was trained on Cameron Highlands data.
+- **Outlook** for today and the next 4 days.
+- **Ground movement.** Recorded horizontal velocity for the last 30 records, with a note when the records are not current. No projection and no threshold lines. Sites without data say *Awaiting live GNSS data*.
+- **All sites**, highest level first.
+
+The page never calls the AI itself: the text is written by the scheduled report job (section 7).
 
 ### 4. Scenario Simulator
 
@@ -83,7 +88,7 @@ Alert management system with a full audit trail.
 On the Reports page (`/report`) this is the **Weekly** tab (`/report?tab=weekly`). The **Daily** tab (the default) is described in section 7. The Weekly tab is a fixed 7-day recap, with Print / Save PDF.
 
 - **Summary.** Headline for today, highest level reached this week, alerts raised and the station with the most, and "From N of 7 daily snapshots". An AI-written summary sits below it (weather only; an automatic check rejects numbers it was not given).
-- **Risk history.** Station × the last 7 dates (ending today): the weather risk level saved in each day's morning report. **No report** means no snapshot was saved that day; it is never shown as low. A level that could not be computed shows `unavailable`.
+- **Risk history.** Station × the last 7 dates (ending today): the weather risk level in the newest report saved on each day. **No report** means no snapshot was saved that day; it is never shown as low. A level that could not be computed shows `unavailable`.
 - **Rain, last 7 complete days.** Open-Meteo model data with the 7 days before for comparison. This does not depend on saved reports.
 - **Data health.** Per station: days the weather feed was OK, missing weather hours, alerts raised, and the GNSS feed status. Counted over the days that have a saved report.
 - **Outlook, today and the next 4 days.** Live, from the risk model (with the rain rule as backup). A forecast, not history.
@@ -100,7 +105,7 @@ A report for every site, built from the live weather and the GNSS feed status. I
 - **Feed status.** Weather: `OK`, `STALE` (data older than 120 minutes) or `OFFLINE` (fetch failed). GNSS: `OK`, `STALE` (no reading for more than 7 days), `OFFLINE` (more than 30 days) or `AWAITING` (no reading yet). These thresholds are assumptions; they are constants at the top of `frontend/lib/dailyReport.ts`.
 - **Not known is never zero.** A forecast window with too little data, a failed fetch or a missing risk level prints `unavailable`, never `0 mm` or `LOW`.
 - **GNSS stays separate.** Weather risk is the verdict; GNSS never changes it. Stale GNSS feeds are summarised in one line, not as one alert per site; a GNSS anomaly alert needs a recent reading.
-- **Saved once a day.** `frontend/vercel.json` makes Vercel Cron call `GET /api/daily-report/run` at 00:30 UTC (08:30 Malaysia time). That is just after the free weather service resets its daily request limit (00:00 UTC), so the run starts with a fresh allowance. The call is checked with `Authorization: Bearer <CRON_SECRET>`; Vercel adds that header itself when `CRON_SECRET` is set in the project. The report is stored as one snapshot per Malaysia date and hour (id `YYYY-MM-DDTHH`, e.g. `2026-12-18T08`); running again in the same hour overwrites it. Snapshots are kept, so earlier days stay available.
+- **Saved every 3 hours.** `.github/workflows/daily-report.yml` calls the run endpoint every 3 hours from 02:30 Malaysia time (GitHub repository secret `CRON_SECRET`, optional variable `APP_URL`; GitHub pauses schedules after 60 days without repository activity). Each run also writes the AI summary (needs `GROQ_API_KEY`); it has at most 15 s and never stops the report from being saved. As a backup, `frontend/vercel.json` makes Vercel Cron call `GET /api/daily-report/run` at 00:30 UTC (08:30 Malaysia time). That is just after the free weather service resets its daily request limit (00:00 UTC), so the run starts with a fresh allowance. The call is checked with `Authorization: Bearer <CRON_SECRET>`; Vercel adds that header itself when `CRON_SECRET` is set in the project. The report is stored as one snapshot per Malaysia date and hour (id `YYYY-MM-DDTHH`, e.g. `2026-12-18T08`); running again in the same hour overwrites it. Snapshots are kept, so earlier days stay available.
 - **Where snapshots are stored.** On Vercel: a Blob store (`BLOB_READ_WRITE_TOKEN`, set automatically when a Blob store is connected to the project; create it as a **Public** store). Without that token on Vercel the run answers 500 with a message instead of pretending to save. On your own machine, with no token: files in `frontend/reports/daily/<id>.json`.
 - **Manual or extra runs.** `frontend/scripts/daily-report.sh` calls the same endpoint (`CRON_SECRET`, optional `APP_URL`). A free external scheduler (GitHub Actions, cron-job.org) can call it with the same header to add more snapshots per day.
 
@@ -142,11 +147,9 @@ Nothing is emailed.
             │   /api/ingest  ← receive │
             │   /api/live/[id] ← read  │
             │   /api/stations          │
-            │   /api/multisource       │
-            │   /api/predict            │
             │   /api/weather-risk ──────┼──────► FastAPI model service
             │   /api/report/[id]       │        POST /weather-risk
-            │   /api/insight/[id]      │        ← level, score per day
+            │                          │        ← level, score per day
             │   /api/simulate          │
             └──────────────────────────┘
 ```
@@ -176,7 +179,7 @@ Nothing is emailed.
 | PEKN | Pekan | Pekan, Pahang | 3.484 (approximate) | 103.400 (approximate) | 7 m |
 | ROMP | Kuala Rompin | Kuala Rompin, Pahang | 2.81 (approximate) | 103.48 (approximate) | 5 m |
 
-**Selangor sites** are planned stations. They work like the Cameron Highlands stations (map, station page, AI analysis, alerts, simulation, ingest), with live weather and the weather risk model today. Until their first GNSS reading arrives, every ground-movement panel says *Awaiting live GNSS data*; a missing reading is never shown as a low risk or as 0. The first reading sent to `/api/ingest` switches a site to normal automatically. The FT55A coordinates are a placeholder (none were given) and its name is marked *approx. location* in reports. Slope, geology, river and road are not surveyed for these sites and show *Not surveyed*. The weather risk model was trained on Cameron Highlands data and is not validated for Selangor.
+**Selangor sites** are planned stations. They work like the Cameron Highlands stations (map, station page, AI summary, alerts, simulation, ingest), with live weather and the weather risk model today. Until their first GNSS reading arrives, every ground-movement panel says *Awaiting live GNSS data*; a missing reading is never shown as a low risk or as 0. The first reading sent to `/api/ingest` switches a site to normal automatically. The FT55A coordinates are a placeholder (none were given) and its name is marked *approx. location* in reports. Slope, geology, river and road are not surveyed for these sites and show *Not surveyed*. The weather risk model was trained on Cameron Highlands data and is not validated for Selangor.
 
 **Pahang sites** (Sungai Lembing, Pekan, Kuala Rompin) were added on 20 Dec 2026 to follow the continuous-rain warning for Kuantan, Pekan and Rompin. They are set up exactly like the Selangor sites (weather today, *Awaiting live GNSS data*). Their coordinates are approximate town points, not surveyed sites. Sungai Lembing is hilly; Pekan and Kuala Rompin are lowland, so the landslide-trained weather risk model is only indicative there, and rain and the 24/48/72 h forecast are the useful figures.
 
@@ -308,18 +311,16 @@ BLOB_READ_WRITE_TOKEN=
 | GET | `/api/stations` | List all stations with latest risk status |
 | GET | `/api/live/[id]` | Live data for a specific station |
 | POST | `/api/ingest` | Receive sensor data (requires Bearer token) |
-| GET | `/api/multisource` | Aggregated data for all stations |
-| GET | `/api/predict?id=[id]&days=30` | 30-day prediction for a station |
 | GET | `/api/weather-risk` | Weather risk per station (model, with a rain rule as backup) |
 | GET | `/api/station/[id]` | Historical detail for a station |
 | GET | `/api/report/[id]` | Data for the weekly report (rain, outlook, ground movement, AI summary) |
 | GET | `/api/daily-report` | Daily report for all sites as JSON; add `?format=md` for Markdown |
+| GET | `/api/daily-report/summary` | Newest AI summary with its build time, or why there is none |
 | GET | `/api/daily-report/snapshots` | Stored report snapshots (id, date, hour), newest first |
 | GET | `/api/daily-report/week` | 7-day history (level per site per day, feed health, alerts) built from the stored snapshots |
 | GET | `/api/daily-report/snapshots/[id]` | One stored report as JSON; add `?format=md` for Markdown. `id` looks like `2026-12-18T07` |
 | GET, POST | `/api/daily-report/run` | Build and store a report snapshot (requires `Authorization: Bearer <CRON_SECRET>`) |
 | POST | `/api/simulate` | Simulate a risk scenario |
-| GET | `/api/insight/[id]` | Latest AI insight for a station |
 
 ### Backend ML API (FastAPI)
 

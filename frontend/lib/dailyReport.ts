@@ -2,6 +2,7 @@ import type { StationDef } from './stations'
 import type { WeatherPayload } from './weatherTypes'
 import type { StationRisk } from './stationRisk'
 import type { WxRisk } from './weatherRisk'
+import type { Briefing } from './briefing'
 
 // Daily report for every site. Pure: no fetch, no file access, no Date.now() (everything takes `now`).
 // Weather leads; GNSS is shown separately and never changes the weather level. Missing data stays null:
@@ -47,6 +48,8 @@ export interface DailyReport {
     gnssOk: number; gnssStale: number; gnssOffline: number; gnssAwaiting: number
   }
   gnssFeedNote: string | null               // one sentence about GNSS feeds that are not OK
+  summary?: { text: string | null; note: string }   // AI summary written by the run job; absent in older snapshots
+  briefing?: Briefing                                                   // calculated by the run job
 }
 
 const LEADS = ['+24h', '+48h', '+72h'] as const

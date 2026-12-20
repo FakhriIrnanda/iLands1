@@ -48,3 +48,23 @@ export async function getWeek(store: () => ReportStore, now: Date = new Date()):
     return failure(e)
   }
 }
+
+const SUMMARY_LOOKBACK = 8                     // about 24 hours of 3-hourly runs
+
+/** The newest recent AI summary for the AI Summary page, or the reason there is none. */
+export async function getLatestSummary(store: () => ReportStore): Promise<Response> {
+  try {
+    const st = store()
+    const metas = (await st.list()).slice(0, SUMMARY_LOOKBACK)
+    let fallback: object | null = null
+    for (const m of metas) {
+      const r = await st.get(m.id)
+      if (!r) continue
+      if (r.summary?.text) return Response.json({ id: m.id, builtAt: r.generatedAt, text: r.summary.text, briefing: r.briefing ?? null, note: '' })
+      fallback ??= { id: m.id, builtAt: r.generatedAt, text: null, briefing: r.briefing ?? null, note: r.summary?.note ?? 'The report was saved before AI summaries existed.' }
+    }
+    return Response.json(fallback ?? { id: null, builtAt: null, text: null, briefing: null, note: 'No reports yet.' })
+  } catch (e) {
+    return failure(e)
+  }
+}
