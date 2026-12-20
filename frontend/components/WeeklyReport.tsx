@@ -128,10 +128,10 @@ export default function WeeklyReport() {
               <h2>RISK HISTORY, EACH DAY'S SAVED LEVEL</h2>
               {weekError ? <p className={css.hint} role="alert">The risk history could not be loaded. Select Refresh to try again.</p>
                 : !week ? <p className={css.hint}>Loading the risk history.</p>
-                : week.reportedDates.length === 0 ? <p className={css.hint}>{snapshotCountLabel(week)}. The daily job saves one each morning (about 08:30 Malaysia time).</p>
+                : week.reportedDates.length === 0 ? <p className={css.hint}>{snapshotCountLabel(week)}. The scheduled job saves them during the day.</p>
                 : (
                   <>
-                    <p className={css.hint}>{dateRangeLabel(week.dates)}. The level saved in each day’s morning report. No report means no snapshot was saved that day; it is not low risk.</p>
+                    <p className={css.hint}>{dateRangeLabel(week.dates)}. The level saved in the newest report of each day. No report means no snapshot was saved that day; it is not low risk.</p>
                     <div className={css.scroll}>
                       <table className={css.matrix}>
                         <thead><tr><th>Station</th>{week.dates.map(d => <th key={d}>{date(d)}</th>)}</tr></thead>
@@ -267,7 +267,7 @@ export default function WeeklyReport() {
               <ul>
                 <li>Rain and weather come from Open-Meteo model data, not rain gauges.</li>
                 <li>The weather risk model is experimental. Do not treat its levels as validated operational warnings.</li>
-                <li>Risk history comes from the daily reports saved each morning. A day without a saved report shows No report.</li>
+                <li>Risk history comes from the newest report saved on each day. A day without a saved report shows No report.</li>
                 <li>The AI summary is the only AI-written text. Everything else is calculated from the data.</li>
               </ul>
             </section>

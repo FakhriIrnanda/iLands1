@@ -9,9 +9,10 @@ A landslide monitoring dashboard for Cameron Highlands, Selangor and Pahang (Mal
 - **Command Center map.** All 14 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
 - **Station pages.** Latest readings, ground-movement charts (GNSS East / North / Up) and sensor status for each site.
 - **Weather risk.** A Random Forest model trained on ERA5 rainfall, soil moisture, temperature and humidity gives the current risk level. A simple rain rule (24 h rainfall) is used for the 24 / 48 / 72 h outlook and as a backup when the model is unreachable.
-- **Daily report.** Saved automatically every morning (08:30 Malaysia time). Per site: weather and GNSS feed status, latest data time, readings, forecast with levels, alerts and missing-data hours. Open any past day on the Reports page.
+- **Daily report.** Saved automatically every 3 hours. Per site: weather and GNSS feed status, latest data time, readings, forecast with levels, alerts and missing-data hours. Open any past day on the Reports page.
 - **Weekly report.** A fixed 7-day recap built from the saved daily reports: risk history, rain, data health, and a short outlook. Print or save as PDF.
-- **Alerts, simulator, AI analysis.** Alert feed with an audit trail, a scenario simulator for training, and a trend view.
+- **AI Summary.** A short AI-written overview of the network (weather only, checked against the report figures), with model inputs, a 5-day outlook and recorded ground movement per site.
+- **Alerts and simulator.** Alert feed with an audit trail and a scenario simulator for training.
 
 Weather risk is the main verdict. GNSS ground movement is shown next to it and is never silently combined with it. Sites that have no GNSS data yet say **Awaiting live GNSS data**, never "low risk" or "0".
 
@@ -67,6 +68,8 @@ Create `frontend/.env.local`:
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for daily snapshots (set automatically on Vercel). Leave empty locally |
 | `INGEST_API_KEY` | Key for sending sensor data to `/api/ingest` |
 | `GROQ_API_KEY` | Optional, for the AI-written text summaries |
+
+On GitHub, add `CRON_SECRET` as an Actions repository secret so `.github/workflows/daily-report.yml` can run every 3 hours.
 
 ### Tests and build
 

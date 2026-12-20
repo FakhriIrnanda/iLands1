@@ -1,0 +1,30 @@
+/* Extras for the AI Summary page. The page chrome (header, panel, tag, table) comes from WeeklyReport.module.css. */
+.filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.select { display: block; width: 100%; max-width: 420px; margin-top: 8px; padding: 8px 10px; background: var(--elevated); border: 1px solid var(--line); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px !important; }
+.cells > div { padding: 9px 11px; background: var(--elevated); border: 1px solid var(--line); }
+.cells dt, .cells small { display: block; font-size: 10px; color: var(--muted); }
+.cells dd { margin-top: 3px !important; font-weight: 700; }
+.current { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px !important; }
+.note { margin-top: 10px !important; padding: 8px 11px; border: 1px solid var(--watch); font-size: 12px; }
+.chart { height: 220px; margin-top: 12px; }
+.pick { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.pick:hover { color: var(--accent); }
+.selected td { background: var(--elevated); }
+
+.meter { max-width: 640px; margin-top: 14px; }
+.bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; text-align: center; }
+.bar span { padding: 5px 0; }
+.low { color: var(--low); background: color-mix(in srgb, var(--low) 18%, transparent); }
+.medium { color: var(--medium); background: color-mix(in srgb, var(--medium) 18%, transparent); }
+.high { color: var(--high); background: color-mix(in srgb, var(--high) 18%, transparent); }
+.bar i { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--text); }
+.ticks { position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); }
+
+
+.briefing { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.briefing h3 { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
+.briefing ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.briefing small { color: var(--muted); }

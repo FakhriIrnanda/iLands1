@@ -5,7 +5,7 @@ import { STATION_IDS } from './stations'
 /**
  * The ONE place that polls /api/live/[id].
  * Every page (map dashboard, station detail, multi-source, simulation) reads the same data from here,
- * so each station is requested once every 5 s no matter how many components show it.
+ * so each station is requested once a minute no matter how many components show it.
  *
  *   const { liveMap, refresh } = useLiveData()
  *   liveMap['BAKO'].current.risk ...        // payload exactly as returned by /api/live/[id]
@@ -27,7 +27,7 @@ const LiveDataContext = createContext<LiveDataContextType>({
   refresh: async () => {},
 })
 
-const POLL_MS = 5000
+const POLL_MS = 60 * 1000
 
 export function LiveDataProvider({ children }: { children: React.ReactNode }) {
   const [liveMap, setLiveMap]               = useState<Record<string, LiveReading>>({})

@@ -1,7 +1,7 @@
 // Weather risk rules — pure functions, safe on both server and client.
 //
 // Thresholds are taken from the antecedent-rainfall rules already used in
-// app/api/multisource/route.ts (classifyRainfall: >20 mm moderate, >50 mm high
+// an earlier multi-source analysis (>20 mm moderate, >50 mm high
 // per 24 h). Only the 24 h part is used here because the weather feed carries
 // no 7-day history. Rain is the only input for now; wind/visibility do not
 // affect the score.

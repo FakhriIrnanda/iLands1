@@ -243,7 +243,7 @@ export default function MapDashboard() {
         {riskError && answered && <span className={css.warn}>Latest refresh failed</span>}
         <SiteClock />
         <nav className={css.nav} aria-label="Main">
-          <Link href="/multisource">AI ANALYSIS</Link>
+          <Link href="/ai-summary">AI SUMMARY</Link>
           <Link href="/report">REPORTS</Link>
           <Link href="/alerts">ALERTS</Link>
           <ThemeToggle />
