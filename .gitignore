@@ -28,3 +28,6 @@ services/ml/Model/model_regressor.pkl
 
 # daily report output
 /frontend/reports/
+
+# docs folder (documentation, plans, specs, reports, mockups) stays local, not pushed
+/docs/

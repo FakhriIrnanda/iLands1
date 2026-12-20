@@ -92,12 +92,9 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/daily-rep
 
 The free Open-Meteo API has a daily request limit. The app caches responses (in memory and on disk) and the daily job runs just after the limit resets, so a normal day stays within it.
 
-## Documentation
+## More
 
-- [DOCUMENTATION.md](DOCUMENTATION.md): full feature description, architecture, station network, risk classification, API reference.
-- [SENSOR_INTEGRATION.md](SENSOR_INTEGRATION.md): how to send live sensor data.
 - [services/ml/README.md](services/ml/README.md): the model service.
-- `docs/`: design specs, implementation plans and status reports.
 
 ## Project layout
 
@@ -109,5 +106,4 @@ frontend/
   public/         GNSS data and terrain files per site
   scripts/        daily-report.sh, fetch_terrain.py
 services/ml/      FastAPI weather risk model
-docs/             specs, plans, reports
 ```
