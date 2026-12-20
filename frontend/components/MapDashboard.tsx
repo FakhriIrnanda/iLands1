@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
 import L from 'leaflet'
-import { ChevronDown, ChevronUp, Layers, Maximize2 } from 'lucide-react'
-import { STATION_LIST, type StationDef } from '@/lib/stations'
+import { ChevronDown, ChevronUp, Filter, Layers, Maximize2 } from 'lucide-react'
+import { STATION_LIST, type Region, type StationDef } from '@/lib/stations'
 import { useStationRisk } from '@/lib/useStationRisk'
 import { useWeather } from '@/lib/useWeather'
 import { useWeatherGrid } from '@/lib/useWeatherGrid'
@@ -59,7 +59,7 @@ function stationIcon(s: StationDef, level: StationRiskLevel | null, selected: bo
   })
 }
 
-const FOCUS_ZOOM = 14          // close enough to separate neighbouring stations
+const FOCUS_ZOOM = 15          // close enough to separate neighbouring stations, and to see the site on satellite (tiles go to zoom 17)
 // One copy of the world only: no endless sideways looping. At MIN_ZOOM the world is 2048 px wide, enough to fill the screen
 const WORLD_BOUNDS: [[number, number], [number, number]] = [[-85.0511, -180], [85.0511, 180]]
 const MIN_ZOOM = 3
@@ -81,7 +81,8 @@ function MapCamera({ dockHeight, focus }: { dockHeight: number; focus: Focus | n
       const station = focus ? STATION_LIST.find(s => s.id === focus.id) : undefined
       const smooth = animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (!station) {
-        const bounds = L.latLngBounds(STATION_LIST.map(s => [s.lat, s.lon] as [number, number]))
+        // pad(0.2): keep the outermost stations (and their name labels) clear of the panel edges instead of touching them
+        const bounds = L.latLngBounds(STATION_LIST.map(s => [s.lat, s.lon] as [number, number])).pad(0.2)
         const options = { paddingTopLeft: [pad.left, pad.top] as [number, number], paddingBottomRight: [pad.right, pad.bottom] as [number, number] }
         if (smooth) map.flyToBounds(bounds, { ...options, duration: 0.9 })
         else map.fitBounds(bounds, { ...options, animate: false })
@@ -122,6 +123,9 @@ export default function MapDashboard() {
   const [rainError, setRainError] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
+  const [regionFilter, setRegionFilter] = useState<'All' | Region>('All')     // filters the station list only
+  const [filterOpen, setFilterOpen] = useState(false)
+  const filterRef = useRef<HTMLDivElement>(null)
   const requests = useRef(0)
   const pick = useCallback((id: string) => { setPicked(id); setFocus({ id, request: ++requests.current }) }, [])
   // a new request even when no station was picked, so the button also resets a map that was only dragged or zoomed
@@ -160,12 +164,23 @@ export default function MapDashboard() {
     return () => observer.disconnect()
   }, [])
 
+  // Close the filter menu on a click outside it or on Escape
+  useEffect(() => {
+    if (!filterOpen) return
+    const onDown = (e: MouseEvent) => { if (!filterRef.current?.contains(e.target as Node)) setFilterOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFilterOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [filterOpen])
+
   const answered = updatedAt !== null
   const levelOf = useCallback((id: string): StationRiskLevel | null => riskMap[id]?.level ?? null, [riskMap])
   const ordered = sortByRisk(STATION_LIST.map(s => ({
     id: s.id, name: s.name, risk: (riskMap[s.id] ?? null) as StationRisk | null, rain: null,
     movement: { start: '', end: '', avgHVel: 0, prevAvgHVel: null, anomalyDays: 0 },
   }))).map(r => STATION_LIST.find(s => s.id === r.id)!)
+  const shown = regionFilter === 'All' ? ordered : ordered.filter(s => s.region === regionFilter)
   // Until the user picks one, follow the station with the highest weather risk
   const selected = STATION_LIST.find(s => s.id === picked) ?? ordered[0]
   const risk = riskMap[selected.id]
@@ -236,9 +251,29 @@ export default function MapDashboard() {
       </header>
 
       <aside className={css.list}>
-        <h2>Stations by weather risk</h2>
+        <div ref={filterRef}>
+          <div className={css.listHead}>
+            <h2>Stations by weather risk</h2>
+            <button className={css.filterIcon} aria-haspopup="true" aria-expanded={filterOpen} onClick={() => setFilterOpen(o => !o)}
+              aria-label={`Filter stations, showing ${regionFilter === 'All' ? 'all stations' : regionFilter}`}
+              title={regionFilter === 'All' ? 'Filter stations' : `Filter: ${regionFilter}`}>
+              <Filter size={14} />
+              {regionFilter !== 'All' && <i className={css.filterDot} aria-hidden="true" />}
+            </button>
+          </div>
+          {filterOpen && (
+            <div className={css.filterMenu} role="group" aria-label="Show stations in">
+              {(['All', 'Cameron Highlands', 'Selangor', 'Pahang'] as const).map(value => (
+                <button key={value} aria-pressed={regionFilter === value} onClick={() => { setRegionFilter(value); setFilterOpen(false) }}>
+                  <span>{value === 'All' ? 'All stations' : value}</span>
+                  <span>{value === 'All' ? ordered.length : ordered.filter(s => s.region === value).length}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className={css.stations}>
-          {ordered.map(s => {
+          {shown.map(s => {
             const r = rain?.[s.id]
             return (
               <button key={s.id} className={css.station} aria-pressed={s.id === selected.id} onClick={() => pick(s.id)}>

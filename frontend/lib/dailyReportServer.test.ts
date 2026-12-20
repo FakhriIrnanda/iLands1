@@ -26,18 +26,18 @@ beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('collectDailyReport', () => {
-  it('reports all 11 sites, 5 Cameron Highlands and 6 Selangor', async () => {
+  it('reports all 14 sites: 5 Cameron Highlands, 6 Selangor and 3 Pahang', async () => {
     const r = await collectDailyReport(NOW, deps())
-    expect(r.counts.total).toBe(11)
-    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6 })
-    expect(r.counts.weatherOk).toBe(11)
+    expect(r.counts.total).toBe(14)
+    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6, Pahang: 3 })
+    expect(r.counts.weatherOk).toBe(14)
   })
 
-  it('keeps the other ten sites when one weather fetch fails', async () => {
+  it('keeps the other thirteen sites when one weather fetch fails', async () => {
     const r = await collectDailyReport(NOW, deps({
       weather: async def => { if (def.id === 'FT29') throw new Error('timeout'); return fakeWeather(def) },
     }))
-    expect(r.counts.total).toBe(11)
+    expect(r.counts.total).toBe(14)
     expect(r.sites.find(s => s.id === 'FT29')!.weather.feed).toBe('OFFLINE')
     expect(r.sites.filter(s => s.id !== 'FT29').every(s => s.weather.feed === 'OK')).toBe(true)
   })

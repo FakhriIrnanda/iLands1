@@ -19,7 +19,7 @@ export function useWeatherRegion() {
       }
     }
     load()
-    const iv = setInterval(load, 2 * 60 * 60 * 1000)
+    const iv = setInterval(load, 6 * 60 * 60 * 1000)
     return () => { cancelled = true; clearInterval(iv) }
   }, [])
 

@@ -20,7 +20,7 @@
 
 ## Overview
 
-MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
+MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor and 3 in Pahang (Sungai Lembing, Pekan, Kuala Rompin) whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
 
 **Target users:** Geotechnical monitoring teams, regional disaster management authority (NADMA), and field operators.
 
@@ -80,12 +80,16 @@ Alert management system with a full audit trail.
 
 ### 6. Weekly Report
 
-Automatically generates a weekly monitoring report in PDF format.
+On the Reports page (`/report`) this is the **Weekly** tab (`/report?tab=weekly`). The **Daily** tab (the default) is described in section 7. The Weekly tab is a fixed 7-day recap, with Print / Save PDF.
 
-- Network-wide condition summary for the week
-- Per-station data table
-- Displacement trend charts
-- Direct PDF export using jsPDF + html2canvas
+- **Summary.** Headline for today, highest level reached this week, alerts raised and the station with the most, and "From N of 7 daily snapshots". An AI-written summary sits below it (weather only; an automatic check rejects numbers it was not given).
+- **Risk history.** Station × the last 7 dates (ending today): the weather risk level saved in each day's morning report. **No report** means no snapshot was saved that day; it is never shown as low. A level that could not be computed shows `unavailable`.
+- **Rain, last 7 complete days.** Open-Meteo model data with the 7 days before for comparison. This does not depend on saved reports.
+- **Data health.** Per station: days the weather feed was OK, missing weather hours, alerts raised, and the GNSS feed status. Counted over the days that have a saved report.
+- **Outlook, today and the next 4 days.** Live, from the risk model (with the rain rule as backup). A forecast, not history.
+- **Ground movement.** GNSS records, shown separately and never combined with the weather risk. Sites without GNSS data say "Awaiting live GNSS data".
+
+The history comes from the daily snapshots (section 7), so it fills up one day at a time after the daily job starts. If the history cannot be loaded, the rest of the page still shows.
 
 ---
 
@@ -96,13 +100,26 @@ A report for every site, built from the live weather and the GNSS feed status. I
 - **Feed status.** Weather: `OK`, `STALE` (data older than 120 minutes) or `OFFLINE` (fetch failed). GNSS: `OK`, `STALE` (no reading for more than 7 days), `OFFLINE` (more than 30 days) or `AWAITING` (no reading yet). These thresholds are assumptions; they are constants at the top of `frontend/lib/dailyReport.ts`.
 - **Not known is never zero.** A forecast window with too little data, a failed fetch or a missing risk level prints `unavailable`, never `0 mm` or `LOW`.
 - **GNSS stays separate.** Weather risk is the verdict; GNSS never changes it. Stale GNSS feeds are summarised in one line, not as one alert per site; a GNSS anomaly alert needs a recent reading.
-- **Saved once a day.** `frontend/scripts/daily-report.sh` calls `POST /api/daily-report/run` and writes `frontend/reports/daily/<date>.md` and `.json` (the same date is overwritten). Schedule it at 07:00 Malaysia time with cron on the machine that runs the app (clock UTC+8; the app, and the model service for model-based levels, must be running):
+- **Saved once a day.** `frontend/vercel.json` makes Vercel Cron call `GET /api/daily-report/run` at 00:30 UTC (08:30 Malaysia time). That is just after the free weather service resets its daily request limit (00:00 UTC), so the run starts with a fresh allowance. The call is checked with `Authorization: Bearer <CRON_SECRET>`; Vercel adds that header itself when `CRON_SECRET` is set in the project. The report is stored as one snapshot per Malaysia date and hour (id `YYYY-MM-DDTHH`, e.g. `2026-12-18T08`); running again in the same hour overwrites it. Snapshots are kept, so earlier days stay available.
+- **Where snapshots are stored.** On Vercel: a Blob store (`BLOB_READ_WRITE_TOKEN`, set automatically when a Blob store is connected to the project; create it as a **Public** store). Without that token on Vercel the run answers 500 with a message instead of pretending to save. On your own machine, with no token: files in `frontend/reports/daily/<id>.json`.
+- **Manual or extra runs.** `frontend/scripts/daily-report.sh` calls the same endpoint (`CRON_SECRET`, optional `APP_URL`). A free external scheduler (GitHub Actions, cron-job.org) can call it with the same header to add more snapshots per day.
 
-```cron
-0 7 * * * cd "<repo>/frontend" && REPORT_API_KEY=<key> scripts/daily-report.sh >> reports/cron.log 2>&1
-```
+**Deploy checklist (Vercel):**
+1. In the project's Storage tab, create a **Public** Blob store and connect it to the project, so `BLOB_READ_WRITE_TOKEN` exists.
+2. Add `CRON_SECRET` (a long random string) under Environment Variables.
+3. Check that the project's Root Directory is `frontend` (so `vercel.json` is used), and that the Hobby plan still allows one daily cron and a 60 second function.
+4. Redeploy, then run it once by hand: `curl -H "Authorization: Bearer <CRON_SECRET>" https://<site>/api/daily-report/run`. Expect `{"ok":true,"id":"...","date":"..."}`.
+5. After the first night, look at the Cron Jobs page in Vercel to confirm the 08:30 run happened.
 
-The report is saved as files only; nothing is emailed. The job needs a filesystem it can write to, so it does not work on a read-only host such as Vercel.
+Nothing is emailed.
+
+**Daily tab (Reports page).** It shows only stored snapshots, never a live build, so every number has a "Built HH:mm MYT" time.
+- Opens on the newest snapshot. If today's has not been built yet (before about 08:30), a notice says so and the latest earlier day is shown.
+- The Report day picker moves to earlier or later days; an hour chooser appears only when a day has more than one snapshot.
+- Top: summary strip (sites by region, weather and GNSS feed counts, alert count, missing weather hours), then alerts, then the sites table.
+- The sites table has one row per site: feed status and time of the latest data, latest readings, the +24 h, +48 h and +72 h rain forecast with a level, and gap hours. Filter by region. Select the arrow on a row to see that site's hourly chart (rain bars and temperature line, past 24 h and next 72 h, with a marker where the forecast starts).
+- Reports saved before the hourly series existed still open; their hourly view says "Hourly data not stored for this report".
+- Download: **Print / Save PDF**, named `Daily-Report-<date>-<hour>h`. (A Markdown version of any stored report is still available from the API: `/api/daily-report/snapshots/<id>?format=md`.)
 
 ---
 
@@ -155,8 +172,13 @@ The report is saved as files only; nothing is emailed. The job needs a filesyste
 | FT55A | FT 55 Batang Kali - Jalan Kuala Kubu | Batang Kali, Selangor | 3.4333 (approximate) | 101.6333 (approximate) | 70 m |
 | FT55B | FT 55 Jalan Kuala Kubu - Gap | Kuala Kubu Gap, Selangor | 3.5685383 | 101.6969066 | 148 m |
 | FT68 | FT 68 Jalan Gombak - Bentong | Bentong, Selangor | 3.3388821 | 101.7728524 | 521 m |
+| SLEM | Sungai Lembing | Sungai Lembing, Kuantan, Pahang | 3.917 (approximate) | 103.033 (approximate) | 32 m |
+| PEKN | Pekan | Pekan, Pahang | 3.484 (approximate) | 103.400 (approximate) | 7 m |
+| ROMP | Kuala Rompin | Kuala Rompin, Pahang | 2.81 (approximate) | 103.48 (approximate) | 5 m |
 
 **Selangor sites** are planned stations. They work like the Cameron Highlands stations (map, station page, AI analysis, alerts, simulation, ingest), with live weather and the weather risk model today. Until their first GNSS reading arrives, every ground-movement panel says *Awaiting live GNSS data*; a missing reading is never shown as a low risk or as 0. The first reading sent to `/api/ingest` switches a site to normal automatically. The FT55A coordinates are a placeholder (none were given) and its name is marked *approx. location* in reports. Slope, geology, river and road are not surveyed for these sites and show *Not surveyed*. The weather risk model was trained on Cameron Highlands data and is not validated for Selangor.
+
+**Pahang sites** (Sungai Lembing, Pekan, Kuala Rompin) were added on 20 Dec 2026 to follow the continuous-rain warning for Kuantan, Pekan and Rompin. They are set up exactly like the Selangor sites (weather today, *Awaiting live GNSS data*). Their coordinates are approximate town points, not surveyed sites. Sungai Lembing is hilly; Pekan and Kuala Rompin are lowland, so the landslide-trained weather risk model is only indicative there, and rain and the 24/48/72 h forecast are the useful figures.
 
 Id, name, coordinates and elevation are defined once in `frontend/lib/stations.ts` (elevation from the Open-Meteo / Copernicus 90 m DEM; replace with surveyed values when available). Thresholds and sensors are in `frontend/lib/sensorConfig.ts`.
 
@@ -169,7 +191,7 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 | MYVA | ✓ | — | ✓ | — | — |
 | SAMP | ✓ | — | — | — | ✓ |
 | RTTR | ✓ | — | — | — | — |
-| FT01, FT29, FT31, FT55A, FT55B, FT68 | ✓ (planned) | — | — | — | — |
+| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, PEKN, ROMP | ✓ (planned) | — | — | — | — |
 
 ---
 
@@ -189,7 +211,7 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 |---|---|---|---|---|
 | BAKO, CUSV, MYVA, RTTR | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
 | SAMP | 3 mm/day | 6 mm/day | 15 mm | 30 mm |
-| FT01, FT29, FT31, FT55A, FT55B, FT68 (default, not tuned) | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
+| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, PEKN, ROMP (default, not tuned) | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
 
 ### Risk Score (0–100)
 
@@ -267,8 +289,12 @@ INGEST_API_KEY=your-secret-key-here
 # Model service URL (defaults to http://127.0.0.1:8000)
 WEATHER_RF_URL=http://127.0.0.1:8000
 
-# Key for the daily report job (POST /api/daily-report/run). Without it the endpoint refuses every request.
-REPORT_API_KEY=another-secret-key
+# Secret for the daily report job (GET or POST /api/daily-report/run). Without it the endpoint refuses every request.
+CRON_SECRET=another-secret-key
+
+# Vercel Blob token for storing daily report snapshots (set automatically on Vercel when a Blob store is connected).
+# Leave unset locally: snapshots are then written to frontend/reports/daily/.
+BLOB_READ_WRITE_TOKEN=
 ```
 
 ---
@@ -286,9 +312,12 @@ REPORT_API_KEY=another-secret-key
 | GET | `/api/predict?id=[id]&days=30` | 30-day prediction for a station |
 | GET | `/api/weather-risk` | Weather risk per station (model, with a rain rule as backup) |
 | GET | `/api/station/[id]` | Historical detail for a station |
-| GET | `/api/report/[id]` | Data for the weekly report |
+| GET | `/api/report/[id]` | Data for the weekly report (rain, outlook, ground movement, AI summary) |
 | GET | `/api/daily-report` | Daily report for all sites as JSON; add `?format=md` for Markdown |
-| POST | `/api/daily-report/run` | Build and save today's report (requires `Authorization: Bearer <REPORT_API_KEY>`) |
+| GET | `/api/daily-report/snapshots` | Stored report snapshots (id, date, hour), newest first |
+| GET | `/api/daily-report/week` | 7-day history (level per site per day, feed health, alerts) built from the stored snapshots |
+| GET | `/api/daily-report/snapshots/[id]` | One stored report as JSON; add `?format=md` for Markdown. `id` looks like `2026-12-18T07` |
+| GET, POST | `/api/daily-report/run` | Build and store a report snapshot (requires `Authorization: Bearer <CRON_SECRET>`) |
 | POST | `/api/simulate` | Simulate a risk scenario |
 | GET | `/api/insight/[id]` | Latest AI insight for a station |
 

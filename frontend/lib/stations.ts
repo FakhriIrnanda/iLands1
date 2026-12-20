@@ -12,7 +12,7 @@
 
 export interface SlopeHazard { slope: number; ndvi: number; geology: string; road: string; river: string }
 
-export type Region = 'Cameron Highlands' | 'Selangor'
+export type Region = 'Cameron Highlands' | 'Selangor' | 'Pahang'
 
 export interface StationDef {
   id: string                // matches the CSV filename prefix: public/data/<id>_processed.csv
@@ -50,6 +50,14 @@ export const STATION_LIST: StationDef[] = [
     lat: 3.5685383,         lon: 101.6969066,       elevation: 148 },
   { id: 'FT68',  region: 'Selangor', name: 'FT 68 Jalan Gombak - Bentong',         place: 'Bentong',        location: 'Bentong, Selangor',
     lat: 3.3388821,         lon: 101.7728524,       elevation: 521 },
+  // Pahang: added to follow the 18 Dec 2026 continuous-rain warning (Kuantan, Pekan, Rompin). Coordinates are
+  // approximate town points, not surveyed sites. Sungai Lembing is the hilly one; the other two are lowland.
+  { id: 'SLEM',  region: 'Pahang', name: 'Sungai Lembing', place: 'Sungai Lembing', location: 'Sungai Lembing, Kuantan, Pahang',
+    lat: 3.917,             lon: 103.033,           elevation: 32, approxCoords: true },
+  { id: 'PEKN',  region: 'Pahang', name: 'Pekan',          place: 'Pekan',          location: 'Pekan, Pahang',
+    lat: 3.484,             lon: 103.400,           elevation: 7,  approxCoords: true },
+  { id: 'ROMP',  region: 'Pahang', name: 'Kuala Rompin',   place: 'Kuala Rompin',   location: 'Kuala Rompin, Pahang',
+    lat: 2.81,              lon: 103.48,            elevation: 5,  approxCoords: true },
 ]
 
 export const STATION_IDS: string[] = STATION_LIST.map(s => s.id)

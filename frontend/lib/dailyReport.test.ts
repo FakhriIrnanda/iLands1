@@ -149,3 +149,30 @@ describe('buildDailyReport', () => {
     expect(s.weather.rainPast24hMm).toBe(12)         // 24 h x 0.5 mm
   })
 })
+
+describe('hourly series', () => {
+  const one = (w: WeatherPayload | null) => buildDailyReport([site('A', 'Selangor', { weather: w })], NOW).sites[0]
+  it('holds 24 past hours then the next 72 forecast hours', () => {
+    const w = wx()
+    w.past.forEach((h, i) => { h.t = `p${i}`; h.rain = i })
+    w.forecast.forEach((h, i) => { h.t = `f${i}`; h.temp = 20 + i / 100 })
+    const hourly = one(w).hourly!
+    expect(hourly).toHaveLength(96)
+    expect(hourly.slice(0, 24).every(p => p.forecast === false)).toBe(true)
+    expect(hourly.slice(24).every(p => p.forecast === true)).toBe(true)
+    expect(hourly[5]).toEqual({ t: 'p5', rain: 5, temp: 26, forecast: false })
+    expect(hourly[95]).toEqual({ t: 'f71', rain: 0.5, temp: 20.71, forecast: true })
+  })
+  it('does not pad when the source has fewer hours', () => {
+    const w = wx({ past: Array.from({ length: 10 }, (_, i) => hour(i)) })
+    expect(one(w).hourly).toHaveLength(82)
+  })
+  it('is empty with no weather', () => {
+    expect(one(null).hourly).toEqual([])
+  })
+  it('keeps a missing rain value as null, not 0', () => {
+    const w = wx()
+    w.past[2] = hour(2, { rain: null })
+    expect(one(w).hourly![2].rain).toBeNull()
+  })
+})

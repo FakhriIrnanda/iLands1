@@ -7,6 +7,10 @@ import { C } from '@/lib/theme'
 import { headline, highDays, rainWindow, sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
 import type { ReportPayload } from '@/lib/reportTypes'
 import type { StationRiskLevel } from '@/lib/stationRisk'
+import type { WeekHistory } from '@/lib/weekHistory'
+import { weeklyFileName } from '@/lib/reportFileName'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
+import { dateRangeLabel, healthText, historyCellText, snapshotCountLabel } from '@/lib/weekView'
 import css from './WeeklyReport.module.css'
 import ThemeToggle from '@/components/ThemeToggle'
 
@@ -38,10 +42,16 @@ export default function WeeklyReport() {
   const [data, setData] = useState<ReportPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [period, setPeriod] = useState<7 | 14>(7)
+  const [week, setWeek] = useState<WeekHistory | null>(null)
+  const [weekError, setWeekError] = useState(false)
 
   const load = useCallback(() => {
-    setLoading(true); setError(false)
+    setLoading(true); setError(false); setWeekError(false)
+    // The saved-history part can fail on its own without hiding the rest of the report
+    fetch('/api/daily-report/week')
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+      .then((h: WeekHistory) => setWeek(h))
+      .catch(() => { setWeek(null); setWeekError(true) })
     fetch('/api/report/ALL')
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then(d => setData(d))
@@ -50,8 +60,9 @@ export default function WeeklyReport() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  useDocumentTitle(data ? weeklyFileName(data.today) : null)
   const stations = data ? sortByRisk(data.stations) : []
-  const rows = data ? stations.map(s => ({ ...s, window: rainWindow(s.rain, data.today, period) })) : []
+  const rows = data ? stations.map(s => ({ ...s, window: rainWindow(s.rain, data.today, 7) })) : []
   const rainMax = Math.max(1, ...rows.flatMap(r => r.window?.days.map(d => d.rain) ?? []))
   const dated = rows.find(r => r.window)?.window?.days
   // Column dates come from a station answered by the model; the backup rain rule labels its days differently
@@ -71,13 +82,10 @@ export default function WeeklyReport() {
           <FileText size={14} color={C.accent} />
           <div>
             <div className={css.headerTitle}>REPORTS</div>
-            <div className={css.headerSub}>Cameron Highlands and Selangor monitoring network, demo system</div>
+            <div className={css.headerSub}>Cameron Highlands, Selangor and Pahang monitoring network, demo system</div>
           </div>
         </div>
         <div className={`${css.headerRight} ${css.noPrint}`}>
-          <div className={css.seg} role="group" aria-label="Rain period">
-            {([7, 14] as const).map(n => <button key={n} className={css.button} aria-pressed={period === n} onClick={() => setPeriod(n)}>{n} DAYS</button>)}
-          </div>
           <button className={css.button} onClick={load} disabled={loading}><RefreshCw size={11} /> {loading ? 'LOADING…' : 'REFRESH'}</button>
           <button className={`${css.button} ${css.primary}`} onClick={() => window.print()} disabled={!data || loading}><Printer size={11} /> PRINT / SAVE PDF</button>
           <ThemeToggle />
@@ -92,12 +100,14 @@ export default function WeeklyReport() {
             <section className={css.panel}>
               <h1>Landslide weather risk report</h1>
               <p className={css.hint}>
-                Risk for {date(data.today, true)}.{dated ? ` Rain for ${date(dated[0].date)} to ${date(dated[dated.length - 1].date, true)}.` : ' Past rain is unavailable.'} Generated {new Date(data.generatedAt).toLocaleString('en-GB')}.
+                Risk for {date(data.today, true)}.{dated ? ` Rain for ${date(dated[0].date)} to ${date(dated[dated.length - 1].date, true)}.` : ' Past rain is unavailable.'} Generated {new Date(data.generatedAt).toLocaleString('en-GB')}.{week ? ` ${snapshotCountLabel(week)}.` : ''}
               </p>
               <p className={css.headline}>{headline(data.stations)}</p>
               <dl className={css.facts}>
                 <div><dt>Most rain in the period</dt><dd>{wettest ? `${wettest.name}, ${wettest.window!.total} mm` : 'Unavailable'}</dd></div>
                 <div><dt>High on all 5 days</dt><dd>{noRisk.length === stations.length ? 'Unavailable' : `${stations.filter(s => highDays(s) === 5).length} stations`}</dd></div>
+                <div><dt>Highest level this week</dt><dd>{week && week.reportedDates.length ? (week.highest ? LEVEL_WORD[week.highest] : 'unavailable') : 'No report'}</dd></div>
+                <div><dt>Alerts raised this week</dt><dd>{week && week.reportedDates.length ? `${week.alertsTotal}${week.busiest ? `, most at ${week.busiest.names.join(', ')}` : ''}` : 'No report'}</dd></div>
                 <div><dt>Stations with a risk level</dt><dd>{stations.length - noRisk.length} of {stations.length}</dd></div>
                 <div><dt>Ground movement</dt><dd>{data.movementEnd ? `Latest record ${date(data.movementEnd, true)}, ${currentMovement} of ${stations.length} stations` : 'No ground movement records yet'}{awaitingMovement ? `; ${awaitingMovement} awaiting live GNSS data` : ''}</dd></div>
               </dl>
@@ -115,36 +125,41 @@ export default function WeeklyReport() {
             </section>
 
             <section className={css.panel}>
-              <h2>WEATHER RISK, TODAY AND THE NEXT 4 DAYS</h2>
-              <p className={css.hint}>
-                From the experimental weather model. Sorted by today’s level, then by days at High. These are not saved history.
-                {usingRule.length ? ` * Backup rain rule (24-hour windows) for ${usingRule.map(s => s.name).join(', ')}, because the model did not answer.` : ''}
-                {noRisk.length ? ' A station without a level must not be read as low risk.' : ''}
-              </p>
-              <div className={css.scroll}>
-                <table className={css.matrix}>
-                  <thead>
-                    <tr><th>Station</th>{[0, 1, 2, 3, 4].map(i => <th key={i}>{i === 0 ? 'Today' : columns[i] ? date(columns[i].date) : `Day ${i + 1}`}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {stations.map(s => (
-                      <tr key={s.id}>
-                        <td className={css.name}><Link href={`/station/${s.id}`}>{s.name}</Link>{s.risk?.basis === 'rain rule' ? ' *' : ''}</td>
-                        {[0, 1, 2, 3, 4].map(i => <td key={i}><Level level={s.risk?.next[i]?.level} /></td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <h2>RISK HISTORY, EACH DAY'S SAVED LEVEL</h2>
+              {weekError ? <p className={css.hint} role="alert">The risk history could not be loaded. Select Refresh to try again.</p>
+                : !week ? <p className={css.hint}>Loading the risk history.</p>
+                : week.reportedDates.length === 0 ? <p className={css.hint}>{snapshotCountLabel(week)}. The daily job saves one each morning (about 08:30 Malaysia time).</p>
+                : (
+                  <>
+                    <p className={css.hint}>{dateRangeLabel(week.dates)}. The level saved in each day’s morning report. No report means no snapshot was saved that day; it is not low risk.</p>
+                    <div className={css.scroll}>
+                      <table className={css.matrix}>
+                        <thead><tr><th>Station</th>{week.dates.map(d => <th key={d}>{date(d)}</th>)}</tr></thead>
+                        <tbody>
+                          {week.sites.map(s => (
+                            <tr key={s.id}>
+                              <td className={css.name}><Link href={`/station/${s.id}`}>{s.name}</Link></td>
+                              {s.days.map((c, i) => {
+                                const t = historyCellText(c)
+                                return <td key={i}>{t.level ? <Level level={t.level} /> : <span className={`${css.tag} ${css.NONE}`}>{t.text}</span>}{c && t.level && c.basis === 'rain rule' ? ' *' : ''}</td>
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className={css.hint}>* Backup rain rule, because the model did not answer.</p>
+                  </>
+                )}
             </section>
 
             <section className={css.panel}>
-              <h2>RAIN, LAST {period} COMPLETE DAYS</h2>
-              <p className={css.hint}>Open-Meteo model data, compared with the {period} days before. Daily bars share one scale; the tallest is {rainMax.toFixed(1)} mm.</p>
+              <h2>RAIN, LAST 7 COMPLETE DAYS</h2>
+              <p className={css.hint}>Open-Meteo model data, compared with the 7 days before. Daily bars share one scale; the tallest is {rainMax.toFixed(1)} mm.</p>
               <div className={css.scroll}>
                 <table>
                   <thead>
-                    <tr><th>Station</th><th>Daily rain</th><th className={css.num}>Total mm</th><th className={css.num}>Wettest day mm</th><th className={css.num}>Previous {period} days mm</th><th className={css.num}>Change mm</th></tr>
+                    <tr><th>Station</th><th>Daily rain</th><th className={css.num}>Total mm</th><th className={css.num}>Wettest day mm</th><th className={css.num}>Previous 7 days mm</th><th className={css.num}>Change mm</th></tr>
                   </thead>
                   <tbody>
                     {rows.map(r => {
@@ -168,8 +183,60 @@ export default function WeeklyReport() {
             </section>
 
             <section className={css.panel}>
+              <h2>DATA HEALTH</h2>
+              {weekError || !week ? <p className={css.hint}>{weekError ? 'The data health could not be loaded. Select Refresh to try again.' : 'Loading the data health.'}</p> : (
+                <>
+                  <p className={css.hint}>{dateRangeLabel(week.dates)}. Counted over the days that have a saved report. Missing hours are weather hours without data in the past 24 h and next 72 h of each report. GNSS is separate from weather risk.</p>
+                  <div className={css.scroll}>
+                    <table>
+                      <thead><tr><th>Station</th><th>Weather feed</th><th className={css.num}>Missing hours</th><th className={css.num}>Alerts raised</th><th>GNSS</th></tr></thead>
+                      <tbody>
+                        {week.sites.map(s => {
+                          const h = healthText(s, week.reportedDates.length)
+                          return (
+                            <tr key={s.id}>
+                              <td className={css.name}>{s.name}</td>
+                              <td>{h.feed}</td>
+                              <td className={css.num}>{h.gaps}</td>
+                              <td className={css.num}>{week.reportedDates.length ? s.alerts : 'unavailable'}</td>
+                              <td>{h.gnss}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </section>
+
+            <section className={css.panel}>
+              <h2>OUTLOOK, TODAY AND THE NEXT 4 DAYS</h2>
+              <p className={css.hint}>
+                From the experimental weather model. Sorted by today’s level, then by days at High. This is a forecast, not history.
+                {usingRule.length ? ` * Backup rain rule (24-hour windows) for ${usingRule.map(s => s.name).join(', ')}, because the model did not answer.` : ''}
+                {noRisk.length ? ' A station without a level must not be read as low risk.' : ''}
+              </p>
+              <div className={css.scroll}>
+                <table className={css.matrix}>
+                  <thead>
+                    <tr><th>Station</th>{[0, 1, 2, 3, 4].map(i => <th key={i}>{i === 0 ? 'Today' : columns[i] ? date(columns[i].date) : `Day ${i + 1}`}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {stations.map(s => (
+                      <tr key={s.id}>
+                        <td className={css.name}><Link href={`/station/${s.id}`}>{s.name}</Link>{s.risk?.basis === 'rain rule' ? ' *' : ''}</td>
+                        {[0, 1, 2, 3, 4].map(i => <td key={i}><Level level={s.risk?.next[i]?.level} /></td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className={css.panel}>
               <h2>GROUND MOVEMENT, SUPPORTING DATA</h2>
-              <p className={css.hint}>Not combined with the weather risk. GNSS demo dataset, latest 7 records per station; the rain period selector does not change it. Records from another period are marked.</p>
+              <p className={css.hint}>Not combined with the weather risk. GNSS demo dataset, latest 7 records per station. Records from another period are marked.</p>
               <div className={css.scroll}>
                 <table>
                   <thead>
@@ -200,7 +267,7 @@ export default function WeeklyReport() {
               <ul>
                 <li>Rain and weather come from Open-Meteo model data, not rain gauges.</li>
                 <li>The weather risk model is experimental. Do not treat its levels as validated operational warnings.</li>
-                <li>Past weather risk levels are not saved yet, so past days show rain only.</li>
+                <li>Risk history comes from the daily reports saved each morning. A day without a saved report shows No report.</li>
                 <li>The AI summary is the only AI-written text. Everything else is calculated from the data.</li>
               </ul>
             </section>

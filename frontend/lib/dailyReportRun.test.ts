@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import type { DailyReport } from './dailyReport'
 import { handleRun, isAuthorised } from './dailyReportRun'
+import type { ReportStore } from './reportStore'
+import { StorageNotConfiguredError } from './reportStoreDefault'
 
 describe('isAuthorised', () => {
   it('rejects when no key is configured, even for "Bearer undefined"', () => {
@@ -22,40 +21,68 @@ describe('isAuthorised', () => {
 })
 
 const report: DailyReport = {
-  date: '2026-12-18', generatedAt: '2026-12-18T03:00:00.000Z', sites: [],
+  date: '2026-12-18', generatedAt: '2026-12-17T23:05:00.000Z', sites: [],
   counts: { total: 11, byRegion: {}, weatherOk: 11, weatherStale: 0, weatherOffline: 0, gnssOk: 0, gnssStale: 0, gnssOffline: 0, gnssAwaiting: 0 },
   gnssFeedNote: null,
 }
-const dirs: string[] = []
-const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-run-')); dirs.push(d); return d }
-afterEach(() => { vi.restoreAllMocks(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+function memStore(): ReportStore & { saved: DailyReport[] } {
+  const saved: DailyReport[] = []
+  return {
+    saved,
+    put: async r => { saved.push(r); return { id: '2026-12-18T07', date: '2026-12-18', hour: '07' } },
+    list: async () => [], get: async () => null,
+  }
+}
+afterEach(() => { vi.restoreAllMocks() })
 
 describe('handleRun', () => {
-  const req = (auth?: string) => new Request('http://localhost/api/daily-report/run', { method: 'POST', headers: auth ? { authorization: auth } : {} })
+  const req = (auth?: string, method = 'GET') => new Request('http://localhost/api/daily-report/run', { method, headers: auth ? { authorization: auth } : {} })
 
-  it('returns 401 and writes nothing without the right key (fails closed)', async () => {
-    const dir = tmp(); let collected = 0
-    const deps = { key: undefined, dir, collect: async () => { collected++; return report } }
+  it('returns 401 and builds nothing without the right secret (fails closed)', async () => {
+    const store = memStore(); let collected = 0
+    const deps = { secret: undefined, collect: async () => { collected++; return report }, store: () => store }
+    expect((await handleRun(req('Bearer undefined'), deps)).status).toBe(401)
     expect((await handleRun(req('Bearer anything'), deps)).status).toBe(401)
-    expect((await handleRun(req(), { ...deps, key: 'secret' })).status).toBe(401)
+    expect((await handleRun(req(), { ...deps, secret: 'secret' })).status).toBe(401)
+    expect((await handleRun(req('Bearer wrong'), { ...deps, secret: 'secret' })).status).toBe(401)
     expect(collected).toBe(0)
-    expect(fs.readdirSync(dir)).toEqual([])
+    expect(store.saved).toEqual([])
   })
 
-  it('collects, saves and reports the files with the right key', async () => {
-    const dir = tmp()
-    const res = await handleRun(req('Bearer secret'), { key: 'secret', dir, collect: async () => report })
+  it.each(['GET', 'POST'])('builds and stores the snapshot on %s with the right secret', async method => {
+    const store = memStore()
+    const res = await handleRun(req('Bearer secret', method), { secret: 'secret', collect: async () => report, store: () => store })
     expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({ ok: true, date: '2026-12-18' })
-    expect(fs.existsSync(body.md)).toBe(true)
-    expect(fs.existsSync(body.json)).toBe(true)
+    expect(await res.json()).toEqual({ ok: true, id: '2026-12-18T07', date: '2026-12-18' })
+    expect(store.saved).toEqual([report])
   })
 
-  it('returns 500 and says so when the report cannot be collected', async () => {
+  it('returns 500, not ok, when saving fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const res = await handleRun(req('Bearer secret'), { key: 'secret', dir: tmp(), collect: async () => { throw new Error('boom') } })
+    const store = { ...memStore(), put: async () => { throw new Error('disk full') } }
+    const res = await handleRun(req('Bearer secret'), { secret: 'secret', collect: async () => report, store: () => store })
     expect(res.status).toBe(500)
     expect((await res.json()).ok).toBe(false)
+  })
+
+  it('says how to fix missing storage', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await handleRun(req('Bearer secret'), {
+      secret: 'secret', collect: async () => report,
+      store: () => { throw new StorageNotConfiguredError('No storage configured: set BLOB_READ_WRITE_TOKEN (create a Blob store in the Vercel project)') },
+    })
+    expect(res.status).toBe(500)
+    const body = await res.json()
+    expect(body.ok).toBe(false)
+    expect(body.error).toContain('BLOB_READ_WRITE_TOKEN')
+  })
+
+  it('returns 500 when the report cannot be collected', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = memStore()
+    const res = await handleRun(req('Bearer secret'), { secret: 'secret', collect: async () => { throw new Error('boom') }, store: () => store })
+    expect(res.status).toBe(500)
+    expect((await res.json()).ok).toBe(false)
+    expect(store.saved).toEqual([])
   })
 })

@@ -68,7 +68,7 @@ export interface StationConfig {
 }
 
 // ─── Station Definitions ─────────────────────────────────────────────────────
-// Cameron Highlands GNSS Network — 5 monitoring stations, plus 6 planned Selangor stations (see plannedGnss below)
+// Cameron Highlands GNSS Network — 5 monitoring stations, plus 6 planned Selangor and 3 planned Pahang stations (see plannedGnss below)
 // Coordinates and names — update with actual survey values when available
 // A planned station: GNSS only, default thresholds, not commissioned yet. It is accepted by /api/ingest from day one,
 // so its first live reading is all that is needed for it to show ground movement. Edit an entry here once its
@@ -131,6 +131,8 @@ export const STATIONS: StationConfig[] = [
   },
   // Selangor (planned)
   ...['FT01', 'FT29', 'FT31', 'FT55A', 'FT55B', 'FT68'].map(plannedGnss),
+  // Pahang (planned, added for the Dec 2026 rain warning)
+  ...['SLEM', 'PEKN', 'ROMP'].map(plannedGnss),
 ]
 
 // Quick lookup by ID

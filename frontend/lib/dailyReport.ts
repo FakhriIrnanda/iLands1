@@ -24,6 +24,8 @@ export interface SiteInput {
 
 export interface ForecastWindow { lead: '+24h' | '+48h' | '+72h'; rainMm: number | null; level: WxRisk | null }
 
+export interface HourlyPoint { t: string; rain: number | null; temp: number | null; forecast: boolean }   // t = local 'YYYY-MM-DDTHH:00'
+
 export interface SiteReport {
   id: string; name: string; region: string; approxCoords: boolean
   weather: {
@@ -34,6 +36,7 @@ export interface SiteReport {
   }
   gnss: { feed: Feed; lastAt: string | null; ageDays: number | null }
   alerts: string[]
+  hourly?: HourlyPoint[]      // past 24 h + next 72 h; absent in snapshots saved before this field existed
 }
 
 export interface DailyReport {
@@ -113,6 +116,10 @@ function buildSite(inp: SiteInput, now: Date): SiteReport {
     },
     gnss: { feed: gnssFeed, lastAt: inp.gnssLastAt, ageDays: gnssAge },
     alerts,
+    hourly: w ? [
+      ...w.past.map(h => ({ t: h.t, rain: h.rain, temp: h.temp, forecast: false })),
+      ...w.forecast.slice(0, 72).map(h => ({ t: h.t, rain: h.rain, temp: h.temp, forecast: true })),
+    ] : [],
   }
 }
 

@@ -4,9 +4,9 @@ import { STATION_LIST, STATION_IDS, stationDef } from './stations'
 const byRegion = (r: string) => STATION_LIST.filter(s => s.region === r)
 
 describe('station list', () => {
-  it('has 11 stations with unique ids', () => {
-    expect(STATION_LIST).toHaveLength(11)
-    expect(new Set(STATION_IDS).size).toBe(11)
+  it('has 14 stations with unique ids', () => {
+    expect(STATION_LIST).toHaveLength(14)
+    expect(new Set(STATION_IDS).size).toBe(14)
   })
 
   it('has 5 Cameron Highlands stations, each with slope attributes', () => {
@@ -21,6 +21,28 @@ describe('station list', () => {
     for (const s of sel) expect(s.hazard).toBeUndefined()
   })
 
+  it('has 3 Pahang stations without surveyed slope attributes', () => {
+    const pah = byRegion('Pahang')
+    expect(pah.map(s => s.id).sort()).toEqual(['PEKN', 'ROMP', 'SLEM'])
+    for (const s of pah) expect(s.hazard).toBeUndefined()
+  })
+
+  it('names the Pahang stations after their places', () => {
+    expect(stationDef('SLEM')).toMatchObject({ name: 'Sungai Lembing', place: 'Sungai Lembing', location: 'Sungai Lembing, Kuantan, Pahang' })
+    expect(stationDef('PEKN')).toMatchObject({ name: 'Pekan', location: 'Pekan, Pahang' })
+    expect(stationDef('ROMP')).toMatchObject({ name: 'Kuala Rompin', location: 'Kuala Rompin, Pahang' })
+  })
+
+  it('puts each Pahang station in the right part of Pahang', () => {
+    for (const id of ['SLEM', 'PEKN', 'ROMP']) {
+      const s = stationDef(id)!
+      expect(s.lat).toBeGreaterThan(2.5); expect(s.lat).toBeLessThan(4.2)
+      expect(s.lon).toBeGreaterThan(102.9); expect(s.lon).toBeLessThan(103.7)
+    }
+    expect(stationDef('SLEM')!.lat).toBeGreaterThan(stationDef('PEKN')!.lat)     // north to south: Sungai Lembing, Pekan, Rompin
+    expect(stationDef('PEKN')!.lat).toBeGreaterThan(stationDef('ROMP')!.lat)
+  })
+
   it('uses the coordinates the user gave', () => {
     const at = (id: string) => [stationDef(id)!.lat, stationDef(id)!.lon]
     expect(at('FT01')).toEqual([3.3188176, 101.5980723])
@@ -30,8 +52,8 @@ describe('station list', () => {
     expect(at('FT68')).toEqual([3.3388821, 101.7728524])
   })
 
-  it('flags only the Batang Kali coordinates as approximate', () => {
-    expect(STATION_LIST.filter(s => s.approxCoords).map(s => s.id)).toEqual(['FT55A'])
+  it('flags the Batang Kali and the three Pahang coordinates as approximate', () => {
+    expect(STATION_LIST.filter(s => s.approxCoords).map(s => s.id)).toEqual(['FT55A', 'SLEM', 'PEKN', 'ROMP'])
   })
 
   it('keeps the name the user gave', () => {
