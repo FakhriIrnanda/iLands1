@@ -6,6 +6,6 @@ export const maxDuration = 60
 
 // GET or POST /api/daily-report/run   (Authorization: Bearer <CRON_SECRET>)
 // Builds the report and stores one snapshot per Kuala Lumpur date + hour (the same hour overwrites).
-// Vercel Cron calls it with GET once a day (see vercel.json); scripts/daily-report.sh and external schedulers can use either method.
+// GitHub Actions calls it with GET every 3 hours (.github/workflows/daily-report.yml); scripts/daily-report.sh and other schedulers can use either method.
 export const GET = (req: Request) => handleRun(req)
 export const POST = (req: Request) => handleRun(req)

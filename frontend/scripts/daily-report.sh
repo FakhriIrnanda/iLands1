@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and stores a daily report snapshot by calling the app. On Vercel, vercel.json already does this once a day;
+# Builds and stores a daily report snapshot by calling the app. In production, .github/workflows/daily-report.yml already does this every 3 hours;
 # use this script for a manual run, or from cron / another scheduler against a local or deployed app.
 #
 #   crontab line (the app must be running at that time; 00:30 UTC = 08:30 Malaysia time, after the weather service resets its daily limit):

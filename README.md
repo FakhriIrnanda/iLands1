@@ -37,7 +37,7 @@ FastAPI risk model ─────────┘        │
 
 - `frontend/` is the Next.js 14 app (React, TypeScript, Leaflet / MapLibre, Recharts). It also hosts the API routes under `frontend/app/api/`.
 - `services/ml/` is the FastAPI service that serves the weather risk model (`/weather-risk`, `/health`). It is deployed separately; the app reads its address from `WEATHER_RF_URL`.
-- `frontend/vercel.json` schedules the daily report job on Vercel Cron.
+- `.github/workflows/daily-report.yml` runs the report job every 3 hours (GitHub Actions).
 
 ## Run it locally
 
