@@ -231,7 +231,7 @@ export default function MapDashboard() {
   return (
     <div className={css.app} style={{ '--dock': `${dockHeight}px` } as React.CSSProperties}>
       <header className={css.top}>
-        <span className={css.brand}>MyLandslide</span>
+        <span className={css.brand}>iLands</span>
         <div className={css.counts} aria-label="Stations by weather risk">
           {!answered ? <span className={`${css.tag} ${css.NONE}`}>{riskError ? 'Weather risk unavailable' : 'Loading weather risk…'}</span> : (
             <>

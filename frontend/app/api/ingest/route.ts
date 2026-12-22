@@ -1,5 +1,5 @@
 /**
- * MyLandslide Sensor Ingest Endpoint
+ * iLands Sensor Ingest Endpoint
  * ==============================
  * POST /api/ingest
  *

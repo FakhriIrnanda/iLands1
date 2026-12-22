@@ -7,7 +7,7 @@ import { THEME_KEY } from '@/lib/themeKey'
 import { GATE_KEY } from '@/lib/gateKey'
 
 export const metadata: Metadata = {
-  title: 'MyLandslide — Intelligent Landslide Monitoring System',
+  title: 'iLands — Intelligent Landslide Monitoring System',
   description: 'AI-Assisted Real-Time GNSS Monitoring & Landslide Early Warning System',
 }
 

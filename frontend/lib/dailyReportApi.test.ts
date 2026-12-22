@@ -64,7 +64,7 @@ describe('getSnapshot', () => {
     const res = await getSnapshot(() => store(), '2026-12-18T07', 'md')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
-    expect(await res.text()).toMatch(/^# MyLandslide daily report - 2026-12-18/)
+    expect(await res.text()).toMatch(/^# iLands daily report - 2026-12-18/)
   })
   it('returns 500 when storage fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -1,4 +1,4 @@
-# MyLandslide
+# iLands
 
 A landslide monitoring dashboard for Cameron Highlands, Selangor and Pahang (Malaysia). It shows where each monitoring site is, how healthy its data feeds are, what the weather risk is now, and what rain is forecast for the next 24, 48 and 72 hours.
 

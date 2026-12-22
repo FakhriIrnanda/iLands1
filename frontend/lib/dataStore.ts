@@ -1,5 +1,5 @@
 /**
- * MyLandslide Data Store
+ * iLands Data Store
  * =================
  * In-memory store for live sensor readings.
  * Holds the latest reading + a rolling history buffer per station.

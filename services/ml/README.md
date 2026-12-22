@@ -1,5 +1,5 @@
 ---
-title: MyLandslide Backend
+title: iLands Backend
 emoji: ⛰️
 colorFrom: blue
 colorTo: indigo
@@ -8,4 +8,4 @@ app_port: 7860
 pinned: false
 ---
 
-FastAPI backend for MyLandslide: `/weather-risk` (ERA5 weather risk model), `/health`.
+FastAPI backend for iLands: `/weather-risk` (ERA5 weather risk model), `/health`.

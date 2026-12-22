@@ -188,7 +188,7 @@ export default function BackendGate({ children }: { children: React.ReactNode })
           })}
         </div>
 
-        <h1>MyLandslide</h1>
+        <h1>iLands</h1>
         <p className="gate-sub">Intelligent Landslide Monitoring System</p>
 
         <div className="progress">
