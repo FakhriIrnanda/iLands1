@@ -1,5 +1,5 @@
 /**
- * MyLandslide Sensor Configuration
+ * iLands Sensor Configuration
  * ============================
  * Alert thresholds, elevation and sensor hardware per station.
  * Station id / name / coordinates are defined once in lib/stations.ts.

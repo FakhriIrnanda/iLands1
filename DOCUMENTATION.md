@@ -1,6 +1,6 @@
-# MyLandslide — GNSS-Based Landslide Monitoring System
+# iLands — GNSS-Based Landslide Monitoring System
 
-**MyLandslide** is a real-time ground movement and landslide monitoring platform built for a network of GNSS stations across Cameron Highlands, Malaysia. It combines high-precision sensor data, machine learning, and geospatial visualization to support decision-making by disaster management teams.
+**iLands** is a real-time ground movement and landslide monitoring platform built for a network of GNSS stations across Cameron Highlands, Malaysia. It combines high-precision sensor data, machine learning, and geospatial visualization to support decision-making by disaster management teams.
 
 ---
 
@@ -20,7 +20,7 @@
 
 ## Overview
 
-MyLandslide continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor and 3 in Pahang (Sungai Lembing, Pekan, Kuala Rompin) whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
+iLands continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor and 3 in Pahang (Sungai Lembing, Pekan, Kuala Rompin) whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
 
 **Target users:** Geotechnical monitoring teams, regional disaster management authority (NADMA), and field operators.
 
@@ -381,4 +381,4 @@ Supported protocols: **HTTP/REST**, **MQTT**, **NTRIP**, **Serial**, **FTP**.
 
 ---
 
-*MyLandslide — Intelligent Landslide Alert and Notification Decision Support System*
+*iLands — Intelligent Landslide Alert and Notification Decision Support System*

@@ -17,7 +17,7 @@ const gnssFeed = (f: Feed) => (f === 'AWAITING' ? 'Awaiting live data' : f)
 const windowCell = (w: ForecastWindow) => (w.rainMm === null ? NA : `${w.rainMm} mm${w.level ? ` ${w.level}` : ''}`)
 
 export function renderDailyReportMarkdown(r: DailyReport): string {
-  const out: string[] = [`# MyLandslide daily report - ${r.date}`, '']
+  const out: string[] = [`# iLands daily report - ${r.date}`, '']
 
   out.push('## Feed status', '')
   out.push(`Weather: ${r.counts.weatherOk} OK, ${r.counts.weatherStale} stale, ${r.counts.weatherOffline} offline of ${r.counts.total} sites`, '')

@@ -25,7 +25,7 @@ describe('renderDailyReportMarkdown', () => {
   const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']
 
   it('starts with the dated title', () => {
-    expect(renderDailyReportMarkdown(report([site('A')])).startsWith('# MyLandslide daily report - 2026-12-18')).toBe(true)
+    expect(renderDailyReportMarkdown(report([site('A')])).startsWith('# iLands daily report - 2026-12-18')).toBe(true)
   })
 
   it('lists every site in the feed status table with the weather summary line', () => {

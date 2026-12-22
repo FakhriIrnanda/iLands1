@@ -1,5 +1,5 @@
 /**
- * MyLandslide Data Adapter
+ * iLands Data Adapter
  * ===================
  * This is the SINGLE FILE you need to modify when connecting real sensors.
  *

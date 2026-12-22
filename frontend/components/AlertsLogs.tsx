@@ -327,7 +327,7 @@ export default function AlertsLogs() {
     const blob = new Blob([csv], { type:'text/csv' })
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a')
-    a.href = url; a.download = `mylandslide-audit-${new Date().toISOString().slice(0,10)}.csv`
+    a.href = url; a.download = `ilands-audit-${new Date().toISOString().slice(0,10)}.csv`
     a.click(); URL.revokeObjectURL(url)
   }
 
