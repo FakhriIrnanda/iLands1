@@ -1,43 +1,25 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from pydantic import BaseModel
-from typing import List, Optional
 import sys
 from pathlib import Path
-import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # import works from any working directory
-import weather_rf
+import rain_level
 
 app = FastAPI()
 
-class WeatherRiskIn(BaseModel):
-    # hourly series in LOCAL time (Asia/Kuala_Lumpur): ~8 past days + forecast days
-    times: List[str]                       # 'YYYY-MM-DDTHH:00'
-    rain: List[Optional[float]]            # mm / h
-    temp: List[Optional[float]]            # deg C
-    rh: List[Optional[float]]              # %
-    soil: List[Optional[float]]            # m3/m3 (0-7 cm)
-    target_dates: List[str]                # 'YYYY-MM-DD', one risk result per date
+class RainLevelSite(BaseModel):
+    region: str
+    past: dict[str, list]                  # ECMWF 9 km: time, precipitation (32+ past days)
+    fc: dict[str, list]                    # ECMWF 25 km: time, forecasts made 1 and 2 days before (1+ day ahead)
 
-@app.post('/weather-risk')
-def weather_risk(inp: WeatherRiskIn):
-    """EXPERIMENTAL weather risk model (LOW/MEDIUM/HIGH) per day."""
-    n = len(inp.times)
-    if not (len(inp.rain) == len(inp.temp) == len(inp.rh) == len(inp.soil) == n):
-        raise HTTPException(422, 'series must have equal length')
-    hourly = pd.DataFrame({'rain': inp.rain, 'temp': inp.temp, 'rh': inp.rh, 'soil': inp.soil},
-                          index=pd.to_datetime(inp.times)).astype(float)
-    table, rain_day = weather_rf.feature_table(hourly)
-    days = []
-    for d in inp.target_dates:
-        feats = weather_rf.features_for(table, d)
-        if feats is None:
-            days.append({'date': d, 'ok': False})
-            continue
-        rd = rain_day.get(pd.Timestamp(d).normalize())
-        days.append({'date': d, 'ok': True, **weather_rf.predict_level(feats),
-                     'rain_day': None if rd is None or pd.isna(rd) else round(float(rd), 1),
-                     'features': {k: round(v, 3) for k, v in feats.items()}})
-    return {'days': days, 'model': 'Weather risk model (experimental)'}
+class RainLevelIn(BaseModel):
+    sites: dict[str, RainLevelSite]        # all sites together: the model uses the regional mean of the forecasts
+    now: str                               # local 'YYYY-MM-DDTHH:MM'
+
+@app.post('/rain-level')
+def rain_level_days(inp: RainLevelIn):
+    """EXPERIMENTAL. The level on the dashboard, every 3 hours: from the chance of extreme rain and how much rain already fell."""
+    return rain_level.levels({k: v.model_dump() for k, v in inp.sites.items()}, inp.now)
 
 @app.get('/health')
 def health():

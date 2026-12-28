@@ -67,7 +67,7 @@ export function RainByHour({ wx, error }: { wx: WeatherPayload | null; error: bo
         </ResponsiveContainer>
       </div>
       <p className={css.hint}>
-        Hourly Open-Meteo model forecast, not a gauge. Forecast timing can be wrong, more so further ahead. A dry spell does not mean the slope is safe.
+        Hourly ECMWF forecast (via Open-Meteo), not a gauge. Forecast timing can be wrong, more so further ahead. A dry spell does not mean the slope is safe.
         {phone ? ` The chart shows ${PHONE_HOURS_AHEAD} hours ahead on a small screen; the cards cover ${OUTLOOK_HOURS}.` : ' Rain beyond the chart is not included, so a peak near its end may not be the peak of that spell.'}
         {o.missing ? ` ${o.missing} forecast hours are missing; they are not counted as dry.` : ''}
         {error ? ' The latest refresh failed.' : ''}

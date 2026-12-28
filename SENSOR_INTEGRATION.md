@@ -78,7 +78,7 @@ Content-Type: application/json
 
 ```json
 {
-  "station_id" : "BAKO",
+  "station_id" : "RNGT",
   "timestamp"  : "2025-05-06T10:00:00Z",
   "east_mm"    : 12.4,
   "north_mm"   : -3.1,
@@ -94,8 +94,8 @@ Content-Type: application/json
 
 ```json
 [
-  { "station_id": "BAKO", "timestamp": "...", "east_mm": 12.4, ... },
-  { "station_id": "CUSV", "timestamp": "...", "east_mm": -2.1, ... }
+  { "station_id": "RNGT", "timestamp": "...", "east_mm": 12.4, ... },
+  { "station_id": "TNRT", "timestamp": "...", "east_mm": -2.1, ... }
 ]
 ```
 
@@ -135,7 +135,7 @@ Edit `lib/sensorConfig.ts` — fill in the real hardware and connection info:
 
 ```ts
 {
-  id: 'BAKO',
+  id: 'RNGT',
   // ...
   hardware: {
     receiver: 'Trimble NetR9',          // ← fill this in
@@ -193,7 +193,7 @@ const client = mqtt.connect('mqtt://your-broker:1883')
 client.subscribe('gnss/+/reading')
 
 client.on('message', (topic, payload) => {
-  const stationId = topic.split('/')[1]    // e.g. 'BAKO'
+  const stationId = topic.split('/')[1]    // e.g. 'RNGT'
   const data      = JSON.parse(payload)
   fetch('http://localhost:3000/api/ingest', {
     method : 'POST',
@@ -219,13 +219,13 @@ curl http://localhost:3000/api/ingest \
 curl -X POST http://localhost:3000/api/ingest \
   -H "Authorization: Bearer your-key" \
   -H "Content-Type: application/json" \
-  -d '{"station_id":"BAKO","timestamp":"2025-05-06T10:00:00Z","east_mm":12.4,"north_mm":-3.1,"up_mm":2.8}'
+  -d '{"station_id":"RNGT","timestamp":"2025-05-06T10:00:00Z","east_mm":12.4,"north_mm":-3.1,"up_mm":2.8}'
 
 # Response:
 # { "ok": true, "accepted": 1 }
 
 # 3. Check the dashboard picked it up
-curl http://localhost:3000/api/live/BAKO
+curl http://localhost:3000/api/live/RNGT
 # Should show your test reading under "current"
 ```
 

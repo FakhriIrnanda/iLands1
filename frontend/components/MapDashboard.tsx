@@ -1,4 +1,6 @@
 'use client'
+import { modelName, reasonLine } from '@/lib/rainReason'
+import { sourceLine } from '@/lib/aiSummaryView'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
@@ -19,6 +21,7 @@ import { SATELLITE_ENABLED } from '@/lib/basemaps'
 import { useTheme } from '@/lib/useTheme'
 import { C, fade } from '@/lib/theme'
 import type { StationRisk, StationRiskLevel } from '@/lib/stationRisk'
+import { ESTIMATE_NOTE } from '@/lib/stationRisk'
 import type { StationRain } from '@/lib/stationCompare'
 import { WeatherCharts } from '@/components/weather/WeatherPanels'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -28,7 +31,7 @@ import { demoMovement, DEMO_MOVEMENT_ENABLED, DEMO_FLAGGED_STATION } from '@/lib
 import { DemoSwitch, DemoSummary, DemoCharts, type MovementView } from '@/components/DemoMovement'
 import css from './MapDashboard.module.css'
 
-const LABEL_LEFT = new Set(['SAMP', 'RTTR', 'CUSV'])     // keeps neighbouring map labels apart
+const LABEL_LEFT = new Set(['HKNT', 'RLTR', 'TNRT'])     // keeps neighbouring map labels apart
 const PHONE_PX = 900                                      // keep in step with the media query in MapDashboard.module.css
 const LEVELS: StationRiskLevel[] = ['HIGH', 'MEDIUM', 'LOW']
 
@@ -219,7 +222,7 @@ export default function MapDashboard() {
   const movement = !info
     ? { title: rainError ? 'Ground movement data unavailable' : 'Loading…', text: '' }
     : !movementAsOf
-      ? { title: 'No ground movement data', text: 'Nothing to compare with the weather risk.' }
+      ? { title: 'Awaiting live GNSS data', text: 'No ground movement readings have been received for this site yet.' }
       : info.movementIsRecent
         ? { title: 'Not combined yet', text: `Records exist to ${movementAsOf}, but the rule for comparing them with the weather risk has not been set.` }
         : { title: 'Cannot be assessed', text: `No live data. Latest record ${movementAsOf}. This does not mean the slope is stable.` }
@@ -261,6 +264,7 @@ export default function MapDashboard() {
               {regionFilter !== 'All' && <i className={css.filterDot} aria-hidden="true" />}
             </button>
           </div>
+          <p className={css.listSource}>{sourceLine(updatedAt)}</p>
           {filterOpen && (
             <div className={css.filterMenu} role="group" aria-label="Show stations in">
               {(['All', 'Cameron Highlands', 'Selangor', 'Pahang'] as const).map(value => (
@@ -344,9 +348,10 @@ export default function MapDashboard() {
           <div className={css.level}>{level && <RiskShape level={level} />}<span>{level ? `${LEVEL_WORD[level]} weather risk` : noRisk}</span></div>
           <p>
             {!level ? (answered || riskError ? 'No level can be shown. Do not read this as low risk.' : 'This can take a moment.')
-              : risk!.basis === 'risk model' ? 'Today, from the experimental weather model.'
+              : risk!.basis === 'risk model' ? modelName(risk!)
               : `Today, from the backup rain rule (${RAIN_24H_MM.medium} mm medium, ${RAIN_24H_MM.high} mm high in 24 hours).`}
           </p>
+          {risk?.rain && <p>{reasonLine(risk.rain)}</p>}
           <Link className={css.open} href={`/station/${selected.id}`}>OPEN STATION DETAIL →</Link>
         </div>
         <section className={css.block}>
@@ -382,7 +387,7 @@ export default function MapDashboard() {
                 <Cell label="Wind" value={show(wx.current.wind)} unit="m/s" />
                 <Cell label="Visibility" value={show(wx.current.vis)} unit="km" />
               </div>
-              <p>Open-Meteo model data, not a sensor at the site. Fetched {new Date(wx.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.{wxError ? ' The latest refresh failed.' : ''}</p>
+              <p>ECMWF model data (via Open-Meteo), not a sensor at the site. Fetched {new Date(wx.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.{wxError ? ' The latest refresh failed.' : ''}</p>
             </>
           ) : <p>{wxError ? 'Current conditions are unavailable.' : 'Loading…'}</p>}
         </section>
@@ -407,20 +412,20 @@ export default function MapDashboard() {
             {demo ? <DemoCharts stationName={selected.name} series={demo} /> : (
               <div className={css.noMovement}>
                 <b>No live deformation data for {selected.name}</b>
-                <span>The chart will appear here once a live feed is connected.{movementAsOf ? ` Recorded data to ${movementAsOf} is on the station page.` : ''}</span>
+                <span>Awaiting live GNSS data. The chart will appear here once a live feed is connected.{movementAsOf ? ` Recorded data to ${movementAsOf} is on the station page.` : ''}</span>
                 <Link href={`/station/${selected.id}`}>Open station page</Link>
               </div>
             )}
           </div>
         )}
         <div className={css.strip}>
-          <div className={css.stripTitle}>{selected.name}<small>Weather risk and daily rain</small></div>
+          <div className={css.stripTitle}>{selected.name}<small>{nextDays.some(d => d.estimate && d.level) ? 'Est. = estimate from forecast rain, can miss High days' : 'Weather risk and daily rain'}</small></div>
           <div className={css.days}>
             {nextDays.length === 0 ? <p>{noRisk}</p> : nextDays.map((d, i) => (
-              <div key={d.date} className={`${css.day} ${css[d.level ?? 'NONE']}`}>
+              <div key={d.date} className={`${css.day} ${css[d.level ?? 'NONE']} ${d.estimate ? css.estimate : ''}`} title={d.estimate ? ESTIMATE_NOTE : undefined}>
                 <i style={{ height: `${((d.rainDay ?? 0) / dayMax) * 100}%` }} />
                 <div><span>{i === 0 ? 'Today' : dayText(d.date)}</span><b>{show(d.rainDay)} mm</b></div>
-                <em>{d.level && <RiskShape level={d.level} />}{d.level ? LEVEL_WORD[d.level] : 'No level'}</em>
+                {(d.level || !risk?.rain) && <em>{d.level && <RiskShape level={d.level} />}{d.level ? `${d.estimate ? 'Est. ' : ''}${LEVEL_WORD[d.level]}` : 'No level'}</em>}
               </div>
             ))}
           </div>

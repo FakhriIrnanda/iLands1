@@ -255,10 +255,11 @@ export function hourDate(nowTime: string, hour: number): Date {
   d.setUTCHours(d.getUTCHours() + (hour - GRID_NOW_IDX))
   return d
 }
-export function hourLabel(nowTime: string, hour: number): { main: string; sub: string } {
+export function hourLabel(nowTime: string, hour: number, clock = Date.now()): { main: string; sub: string } {
   const d = hourDate(nowTime, Math.round(hour))
   const main = d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })
-  const dh = Math.round(hour) - GRID_NOW_IDX
+  // measured from the clock, not from when the grid was fetched: a cached grid can be hours old
+  const dh = (d.getTime() - Math.floor((clock + 8 * 3600e3) / 3600e3) * 3600e3) / 3600e3
   return { main: `${main} MYT`, sub: dh === 0 ? 'Now' : dh > 0 ? `+${dh} h forecast` : `${-dh} h ago` }
 }
 

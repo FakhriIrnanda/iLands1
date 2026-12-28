@@ -20,7 +20,7 @@
 
 ## Overview
 
-iLands continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor and 3 in Pahang (Sungai Lembing, Pekan, Kuala Rompin) whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
+iLands continuously monitors ground displacement at 5 GNSS stations in Cameron Highlands, and watches the weather at 6 planned stations in Selangor and 3 in Pahang (Sungai Lembing, Kuala Rompin) whose GNSS data has not started yet. Data is processed into a risk score using a trained ML regression model, then presented through an interactive dashboard that allows operators to understand field conditions without needing to interpret raw GNSS data.
 
 **Target users:** Geotechnical monitoring teams, regional disaster management authority (NADMA), and field operators.
 
@@ -89,9 +89,9 @@ On the Reports page (`/report`) this is the **Weekly** tab (`/report?tab=weekly`
 
 - **Summary.** Headline for today, highest level reached this week, alerts raised and the station with the most, and "From N of 7 daily snapshots". An AI-written summary sits below it (weather only; an automatic check rejects numbers it was not given).
 - **Risk history.** Station × the last 7 dates (ending today): the weather risk level in the newest report saved on each day. **No report** means no snapshot was saved that day; it is never shown as low. A level that could not be computed shows `unavailable`.
-- **Rain, last 7 complete days.** Open-Meteo model data with the 7 days before for comparison. This does not depend on saved reports.
+- **Rain, last 7 complete days.** ECMWF model data (via Open-Meteo) with the 7 days before for comparison. This does not depend on saved reports.
 - **Data health.** Per station: days the weather feed was OK, missing weather hours, alerts raised, and the GNSS feed status. Counted over the days that have a saved report.
-- **Outlook, today and the next 4 days.** Live, from the risk model (with the rain rule as backup). A forecast, not history.
+- **Outlook, today and the next 4 days.** Live. The days ahead show forecast rain and an estimated level (marked Est.): the same rule run on forecast rain every 3 hours, highest level of the day. It is much weaker than the level for now. In an earlier test about half of the High days one or two days ahead were missed; days 3 and 4 were not tested. Estimates never raise alerts. When the rain rule is the backup, it does give a level per day.
 - **Ground movement.** GNSS records, shown separately and never combined with the weather risk. Sites without GNSS data say "Awaiting live GNSS data".
 
 The history comes from the daily snapshots (section 7), so it fills up one day at a time after the daily job starts. If the history cannot be loaded, the rest of the page still shows.
@@ -100,12 +100,12 @@ The history comes from the daily snapshots (section 7), so it fills up one day a
 
 ### 7. Daily Report
 
-A report for every site, built from the live weather and the GNSS feed status. It lists, per site: weather feed status and the time of the latest data (Malaysia time), GNSS feed status, current readings, the weather risk now, rain forecast for the next 24, 48 and 72 hours with a level for each, alerts, and hours of missing data.
+A report for every site, built from the live weather and the GNSS feed status. It lists, per site: weather feed status and the time of the latest data (Malaysia time), GNSS feed status, current readings, the weather risk now, rain forecast for the next 24, 48 and 72 hours (with a level only when the backup rain rule is in use), alerts, and hours of missing data.
 
 - **Feed status.** Weather: `OK`, `STALE` (data older than 120 minutes) or `OFFLINE` (fetch failed). GNSS: `OK`, `STALE` (no reading for more than 7 days), `OFFLINE` (more than 30 days) or `AWAITING` (no reading yet). These thresholds are assumptions; they are constants at the top of `frontend/lib/dailyReport.ts`.
 - **Not known is never zero.** A forecast window with too little data, a failed fetch or a missing risk level prints `unavailable`, never `0 mm` or `LOW`.
 - **GNSS stays separate.** Weather risk is the verdict; GNSS never changes it. Stale GNSS feeds are summarised in one line, not as one alert per site; a GNSS anomaly alert needs a recent reading.
-- **Saved every 3 hours.** `.github/workflows/daily-report.yml` calls the run endpoint every 3 hours from 02:30 Malaysia time (GitHub repository secret `CRON_SECRET`, optional variable `APP_URL`; GitHub pauses schedules after 60 days without repository activity). Each run also writes the AI summary (needs `GROQ_API_KEY`); it has at most 15 s and never stops the report from being saved. This is the only scheduler (Vercel Cron on the Hobby plan runs once a day at most, so it is not used). The 00:30 UTC run (08:30 Malaysia time) comes just after the free weather service resets its daily request limit. The call is checked with `Authorization: Bearer <CRON_SECRET>`. The report is stored as one snapshot per Malaysia date and hour (id `YYYY-MM-DDTHH`, e.g. `2026-12-18T08`); running again in the same hour overwrites it. Snapshots are kept, so earlier days stay available.
+- **Saved every hour.** `.github/workflows/daily-report.yml` calls the run endpoint every hour at minute 17 (GitHub often delays or skips scheduled runs, so the hourly schedule keeps snapshots about every 3 hours or better) (GitHub repository secret `CRON_SECRET`, optional variable `APP_URL`; GitHub pauses schedules after 60 days without repository activity). Each run also writes the AI summary (needs `GROQ_API_KEY`); it has at most 15 s and never stops the report from being saved. This is the only scheduler (Vercel Cron on the Hobby plan runs once a day at most, so it is not used). The 00:30 UTC run (08:30 Malaysia time) comes just after the free weather service resets its daily request limit. The call is checked with `Authorization: Bearer <CRON_SECRET>`. The report is stored as one snapshot per Malaysia date and hour (id `YYYY-MM-DDTHH`, e.g. `2026-12-18T08`); running again in the same hour overwrites it. Snapshots are kept, so earlier days stay available.
 - **Where snapshots are stored.** On Vercel: a Blob store (`BLOB_READ_WRITE_TOKEN`, set automatically when a Blob store is connected to the project; create it as a **Public** store). Without that token on Vercel the run answers 500 with a message instead of pretending to save. On your own machine, with no token: files in `frontend/reports/daily/<id>.json`.
 - **Manual or extra runs.** `frontend/scripts/daily-report.sh` calls the same endpoint (`CRON_SECRET`, optional `APP_URL`). A free external scheduler (GitHub Actions, cron-job.org) can call it with the same header to add more snapshots per day.
 
@@ -114,7 +114,7 @@ A report for every site, built from the live weather and the GNSS feed status. I
 2. Add `CRON_SECRET` (a long random string) under Environment Variables.
 3. Check that the project's Root Directory is `frontend` and that the function limit is 60 seconds.
 4. Redeploy, then run it once by hand: `curl -H "Authorization: Bearer <CRON_SECRET>" https://<site>/api/daily-report/run`. Expect `{"ok":true,"id":"...","date":"..."}`.
-5. In GitHub, open Actions → Daily report: new green runs should appear every 3 hours.
+5. In GitHub, open Actions → Daily report: new green runs should appear about every hour.
 
 Nothing is emailed.
 
@@ -164,11 +164,11 @@ Nothing is emailed.
 
 | ID | Name | Location | Lat | Lon | Elevation |
 |---|---|---|---|---|---|
-| BAKO | Ringlet | Ringlet, Cameron Highlands | 4.41796 | 101.38679 | 1129 m |
-| CUSV | Tanah Rata | Tanah Rata, Cameron Highlands | 4.46627 | 101.38606 | 1426 m |
-| MYVA | Brinchang | Brinchang, Cameron Highlands | 4.4927 | 101.3842 | 1537 m |
-| SAMP | Hulu Kinta | Hulu Kinta, Cameron Highlands | 4.58783 | 101.345 | 1298 m |
-| RTTR | Ringlet–Tanah Rata | Ringlet–Tanah Rata, Cameron Highlands | 4.44472 | 101.38264 | 1133 m |
+| RNGT | Ringlet | Ringlet, Cameron Highlands | 4.41796 | 101.38679 | 1129 m |
+| TNRT | Tanah Rata | Tanah Rata, Cameron Highlands | 4.46627 | 101.38606 | 1426 m |
+| BRCH | Brinchang | Brinchang, Cameron Highlands | 4.49121 | 101.38859 | 1499 m |
+| HKNT | Hulu Kinta | Hulu Kinta, Cameron Highlands | 4.58783 | 101.345 | 1298 m |
+| RLTR | Ringlet–Tanah Rata | Ringlet–Tanah Rata, Cameron Highlands | 4.44472 | 101.38264 | 1133 m |
 | FT01 | FT 1 Jalan Templer - Rawang | Rawang, Selangor | 3.3188176 | 101.5980723 | 188 m |
 | FT29 | FT 29 Jalan Cyber Jaya - Putrajaya | Putrajaya, Selangor | 2.95012879113161 | 101.658810986682 | 45 m |
 | FT31 | FT 31 Bangi Avenue | Bangi Avenue, Selangor | 2.8989036 | 101.7953715 | 52 m |
@@ -176,12 +176,11 @@ Nothing is emailed.
 | FT55B | FT 55 Jalan Kuala Kubu - Gap | Kuala Kubu Gap, Selangor | 3.5685383 | 101.6969066 | 148 m |
 | FT68 | FT 68 Jalan Gombak - Bentong | Bentong, Selangor | 3.3388821 | 101.7728524 | 521 m |
 | SLEM | Sungai Lembing | Sungai Lembing, Kuantan, Pahang | 3.917 (approximate) | 103.033 (approximate) | 32 m |
-| PEKN | Pekan | Pekan, Pahang | 3.484 (approximate) | 103.400 (approximate) | 7 m |
 | ROMP | Kuala Rompin | Kuala Rompin, Pahang | 2.81 (approximate) | 103.48 (approximate) | 5 m |
 
 **Selangor sites** are planned stations. They work like the Cameron Highlands stations (map, station page, AI summary, alerts, simulation, ingest), with live weather and the weather risk model today. Until their first GNSS reading arrives, every ground-movement panel says *Awaiting live GNSS data*; a missing reading is never shown as a low risk or as 0. The first reading sent to `/api/ingest` switches a site to normal automatically. The FT55A coordinates are a placeholder (none were given) and its name is marked *approx. location* in reports. Slope, geology, river and road are not surveyed for these sites and show *Not surveyed*. The weather risk model was trained on Cameron Highlands data and is not validated for Selangor.
 
-**Pahang sites** (Sungai Lembing, Pekan, Kuala Rompin) were added on 20 Dec 2026 to follow the continuous-rain warning for Kuantan, Pekan and Rompin. They are set up exactly like the Selangor sites (weather today, *Awaiting live GNSS data*). Their coordinates are approximate town points, not surveyed sites. Sungai Lembing is hilly; Pekan and Kuala Rompin are lowland, so the landslide-trained weather risk model is only indicative there, and rain and the 24/48/72 h forecast are the useful figures.
+**Pahang sites** (Sungai Lembing, Kuala Rompin) were added on 20 Dec 2026 to follow the continuous-rain warning for Pahang. They are set up exactly like the Selangor sites (weather today, *Awaiting live GNSS data*). Their coordinates are approximate town points, not surveyed sites. Sungai Lembing is hilly; Kuala Rompin is lowland, so the landslide-trained weather risk model is only indicative there, and rain and the 24/48/72 h forecast are the useful figures.
 
 Id, name, coordinates and elevation are defined once in `frontend/lib/stations.ts` (elevation from the Open-Meteo / Copernicus 90 m DEM; replace with surveyed values when available). Thresholds and sensors are in `frontend/lib/sensorConfig.ts`.
 
@@ -189,12 +188,12 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 
 | Station | GNSS | AWS | Tiltmeter | Soil Moisture | Crackmeter |
 |---|---|---|---|---|---|
-| BAKO | ✓ | ✓ | — | — | — |
-| CUSV | ✓ | ✓ | — | ✓ | — |
-| MYVA | ✓ | — | ✓ | — | — |
-| SAMP | ✓ | — | — | — | ✓ |
-| RTTR | ✓ | — | — | — | — |
-| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, PEKN, ROMP | ✓ (planned) | — | — | — | — |
+| RNGT | ✓ | ✓ | — | — | — |
+| TNRT | ✓ | ✓ | — | ✓ | — |
+| BRCH | ✓ | — | ✓ | — | — |
+| HKNT | ✓ | — | — | — | ✓ |
+| RLTR | ✓ | — | — | — | — |
+| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, ROMP | ✓ (planned) | — | — | — | — |
 
 ---
 
@@ -212,9 +211,9 @@ Id, name, coordinates and elevation are defined once in `frontend/lib/stations.t
 
 | Station | H-Vel MEDIUM | H-Vel HIGH | Vert MEDIUM | Vert HIGH |
 |---|---|---|---|---|
-| BAKO, CUSV, MYVA, RTTR | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
-| SAMP | 3 mm/day | 6 mm/day | 15 mm | 30 mm |
-| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, PEKN, ROMP (default, not tuned) | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
+| RNGT, TNRT, BRCH, RLTR | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
+| HKNT | 3 mm/day | 6 mm/day | 15 mm | 30 mm |
+| FT01, FT29, FT31, FT55A, FT55B, FT68, SLEM, ROMP (default, not tuned) | 2 mm/day | 5 mm/day | 10 mm | 25 mm |
 
 ### Risk Score (0–100)
 
@@ -244,18 +243,15 @@ Score ≥ 60 → HIGH, score ≥ 20 → MEDIUM, score < 20 → LOW.
 | TypeScript | 5.4.5 | Type safety |
 | Tailwind CSS | 3.4.4 | Utility-first styling |
 | React-Leaflet | 4.2.1 | Interactive map |
-| Leaflet.markercluster | 1.5.3 | Map marker clustering |
 | Recharts | 2.12.7 | Displacement & prediction charts |
-| jsPDF + html2canvas | latest | PDF report export |
 | Lucide React | 0.400.0 | Icon set |
 
 ### Backend (ML Service)
 
 | Technology | Purpose |
 |---|---|
-| FastAPI | REST API — `/weather-risk` and `/health` endpoints |
-| scikit-learn | Experimental weather risk model, Random Forest (`Model/era5_rf_model.pkl`) |
-| joblib | Model serialization (load/save) |
+| FastAPI | REST API — `/rain-level` and `/health` |
+| `Model/ecmwf_rain_3h.json` | The model in use: weights and limits as readable text, no pickle file needed |
 | NumPy / Pandas | Feature preprocessing |
 | Uvicorn | ASGI server |
 
@@ -324,29 +320,38 @@ BLOB_READ_WRITE_TOKEN=
 
 ### Backend ML API (FastAPI)
 
-**POST `/weather-risk`**
+**POST `/rain-level`** (used by the dashboard)
 
-Hourly series in local time (Asia/Kuala_Lumpur), about 8 past days plus the forecast. All series must have the same length.
+All sites in one request, because the model uses the mean forecast of each region. `past` is ECMWF 9 km rain for at least 32 days; `fc` is the ECMWF 25 km forecast made one and two days earlier. Times are local (Asia/Kuala_Lumpur).
 
-Request body (shortened):
 ```json
 {
-  "times": ["2026-11-20T00:00"],
-  "rain": [0.4],
-  "temp": [18.9],
-  "rh": [93],
-  "soil": [0.48],
-  "target_dates": ["2026-11-27"]
+  "now": "2026-12-28T21:10",
+  "sites": {
+    "BRCH": {
+      "region": "Cameron Highlands",
+      "past": { "time": ["2026-11-25T00:00"], "precipitation": [0.1] },
+      "fc": { "time": ["2026-12-28T00:00"], "precipitation_previous_day1": [0.2], "precipitation_previous_day2": [0.3] }
+    }
+  }
 }
 ```
 
-Response (shortened, example values). A day without enough data returns `"ok": false`. The score is a relative index, not a probability.
-```json
-{
-  "days": [{ "date": "2026-11-27", "ok": true, "level": "MEDIUM", "score": 0.31, "rain_day": 8.2, "features": {} }],
-  "model": "Weather risk model (experimental)"
-}
-```
+The answer has the 3-hour step (`at`) and, per site, `level`, the parts behind it (chance of extreme rain, rain already fallen, slope) and the levels of the last 24 hours (`steps`). A site with missing rain returns `"ok": false`.
+
+How the level is made:
+
+| Recent rain | Small chance | Medium chance | Large chance, or extreme rain in the last 24 h |
+|---|---|---|---|
+| Normal | Low | Low | Medium |
+| High | Low | Medium | High |
+| Very high | Medium | Medium | High |
+
+Extreme rain that already fell counts only while it goes on. When the last 6 hours brought less than a quarter of the site's extreme amount and the chance ahead is not large, High becomes Medium. Against 22 recorded Cameron Highlands landslides (2017 to 2026, using the rain that fell in place of the forecast) this cut High days from 20.7 to 14.6 a year and kept all 7 landslides that were at High.
+
+Recent rain is the rain of the last 30 days, counted half after 3 days. Limits are the site's own 85th and 95th percentiles. The level rises at once and falls after two lower steps. Sites with steep ground under 15 degrees stop at Medium.
+
+To retrain: `ecmwf_download.py`, `site_slope.py`, then `ecmwf_train.py` in `train_model/` (kept locally, not in the repository).
 
 **GET `/health`** — Health check: `{ "ok": true }`
 
@@ -365,7 +370,7 @@ Summary of steps:
 **Sensor payload format:**
 ```json
 {
-  "station_id": "BAKO",
+  "station_id": "RNGT",
   "timestamp": "2025-05-06T10:00:00Z",
   "east_mm": 12.4,
   "north_mm": -3.1,

@@ -20,7 +20,7 @@ export const DATA_SOURCE: 'csv' | 'live' = 'csv'
 // Normalised shape that the dashboard always expects.
 // No matter where data comes from, it must conform to this.
 export interface SensorReading {
-  stationId   : string        // e.g. 'BAKO'
+  stationId   : string        // e.g. 'RNGT'
   timestamp   : string        // ISO 8601, e.g. '2025-05-06T10:00:00Z'
 
   // GNSS displacement (mm, relative to reference epoch)

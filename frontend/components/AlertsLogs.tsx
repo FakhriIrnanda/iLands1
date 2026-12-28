@@ -5,6 +5,8 @@ import { ArrowLeft, Search, Filter, Download, CheckCircle, AlertTriangle, Clock,
 import { C, fade } from '@/lib/theme'
 import { stationDef } from '@/lib/stations'
 import ThemeToggle from '@/components/ThemeToggle'
+import { useStationRisk } from '@/lib/useStationRisk'
+import { sourceLine, weatherNow } from '@/lib/aiSummaryView'
 
 // Station codes stay internal; people see place names
 const stationName = (id: string) => stationDef(id)?.name ?? 'Unknown station'
@@ -213,6 +215,8 @@ export default function AlertsLogs() {
   const [filterStatus, setFilterStatus] = useState<'ALL'|'ACTIVE'|'RESOLVED'>('ALL')
   const [activeTab,  setActiveTab]  = useState<'alerts'|'audit'>('alerts')
   const auditIdRef = useRef(100)
+  const { riskMap, error: riskError, updatedAt } = useStationRisk()       // same weather risk as the other pages
+  const wx = weatherNow(STATION_LIST, riskMap)
 
   // ── Load alerts from all stations ─────────────────────────────────────────
   const loadAlerts = useCallback(async () => {
@@ -397,6 +401,32 @@ export default function AlertsLogs() {
         ))}
       </div>
 
+      {activeTab === 'alerts' && (
+        <section style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:'14px 18px', flexShrink:0 }}>
+          <PanelHeader label="WEATHER RISK NOW"/>
+          {!wx ? (
+            <div style={{ fontSize:12, color:C.textSecondary }}>{riskError ? 'Weather risk is unavailable. Do not read this as no risk.' : 'Loading weather risk…'}</div>
+          ) : (
+            <>
+              <div style={{ fontSize:12, marginBottom:8 }}>
+                {wx.high.length ? `${wx.high.length} ${wx.high.length === 1 ? 'site' : 'sites'} at High` : 'No site at High'}, {wx.medium} at Medium{wx.missing ? `, ${wx.missing} without a level` : ''}.
+              </div>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap' as const }}>
+                {wx.high.map(r => (
+                  <button key={r.id} onClick={()=>router.push(`/station/${r.id}`)} style={{
+                    display:'flex', alignItems:'center', gap:8, padding:'8px 12px', cursor:'pointer', color:C.textPrimary,
+                    background:sevBg('CRITICAL'), border:`1px solid ${fade(C.critical,'44')}`, borderLeft:`3px solid ${C.critical}`, fontSize:11,
+                  }}>
+                    <b style={{ color:C.critical, fontSize:9, letterSpacing:'0.12em' }}>HIGH</b>{r.name}<small style={{ color:C.textSecondary }}>{r.region}</small><ChevronRight size={12}/>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize:10, color:C.textSecondary, marginTop:8 }}>From the rain risk model (experimental), updated every 3 hours. Nothing is sent to anyone. The list below is for ground movement alerts only. {sourceLine(updatedAt)}</div>
+            </>
+          )}
+        </section>
+      )}
+
       {activeTab === 'alerts' ? (
         <div className="rsp-stack" style={{ flex:1, display:'flex', overflow:'hidden' }}>
 
@@ -493,7 +523,7 @@ export default function AlertsLogs() {
               </div>
             ) : filtered.length === 0 ? (
               <div style={{ textAlign:'center' as const, padding:'60px 0', color:C.textSecondary, fontSize:12 }}>
-                No alerts match current filters.
+                {alerts.length ? 'No alerts match current filters.' : 'No ground movement alerts. Awaiting live GNSS data.'}
               </div>
             ) : (
               filtered.map(alert => (

@@ -1,3 +1,4 @@
+import { withCurrentIds } from './stations'
 import { put, list } from '@vercel/blob'
 import type { DailyReport } from './dailyReport'
 import { isSnapshotId, metaOf, newestFirst, snapshotId, type ReportStore } from './reportStore'
@@ -33,7 +34,7 @@ export function blobStore(client: BlobClient): ReportStore {
       if (!hit) return null
       const text = await client.readText(hit.url)
       if (text === null) return null
-      try { return JSON.parse(text) as DailyReport } catch { return null }
+      try { return withCurrentIds(JSON.parse(text) as DailyReport) } catch { return null }
     },
   }
 }

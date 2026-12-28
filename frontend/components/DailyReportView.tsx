@@ -113,7 +113,7 @@ export default function DailyReportView() {
           <FileText size={14} color={C.accent} />
           <div>
             <div className={w.headerTitle}>REPORTS</div>
-            <div className={w.headerSub}>Daily status of all sites, saved once a day</div>
+            <div className={w.headerSub}>Daily status of all sites, saved several times a day</div>
           </div>
         </div>
         <div className={`${w.headerRight} ${w.noPrint}`}>
@@ -157,7 +157,7 @@ export default function DailyReportView() {
           <>
             <section className={w.panel}>
               <h1>Daily report, {prettyDate(r.date)}</h1>
-              <p className={w.hint}>Built {mytTime(r.generatedAt)} MYT. This is a saved snapshot, not live data; times in the table are Malaysia time. Weather risk is the verdict; GNSS is shown separately and never changes it.</p>
+              <p className={w.hint}>Built {mytTime(r.generatedAt)} MYT. This is a saved snapshot, not live data; times in the table are Malaysia time. {r.sites.some(s => s.weather.reason) ? 'Weather is ECMWF model data (via Open-Meteo), not gauge readings. +24, +48 and +72 h show forecast rain only.' : 'Weather is Open-Meteo model data, not gauge readings.'} Weather risk is the verdict; GNSS is shown separately and never changes it.</p>
               <dl className={w.facts}>
                 <div><dt>Sites</dt><dd>{r.counts.total} ({Object.entries(r.counts.byRegion).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'})</dd></div>
                 <div><dt>Weather feeds</dt><dd>{r.counts.weatherOk} OK, {r.counts.weatherStale} stale, {r.counts.weatherOffline} offline</dd></div>

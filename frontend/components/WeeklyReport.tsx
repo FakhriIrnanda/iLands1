@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, FileText, RefreshCw, Printer } from 'lucide-react'
 import { C } from '@/lib/theme'
-import { headline, highDays, rainWindow, sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
+import { headline, rainWindow, sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
+import { ESTIMATE_NOTE, rainAhead } from '@/lib/stationRisk'
 import type { ReportPayload } from '@/lib/reportTypes'
 import type { StationRiskLevel } from '@/lib/stationRisk'
 import type { WeekHistory } from '@/lib/weekHistory'
@@ -71,6 +72,7 @@ export default function WeeklyReport() {
   const usingRule = stations.filter(s => s.risk?.basis === 'rain rule')
   const noRisk = stations.filter(s => !s.risk)
   const wettest = [...rows].filter(r => r.window).sort((a, b) => b.window!.total - a.window!.total)[0]
+  const wetAhead = stations.flatMap(s => { const mm = rainAhead(s.risk); return mm === null ? [] : [{ name: s.name, mm }] }).sort((a, b) => b.mm - a.mm)[0]
   const currentMovement = stations.filter(s => s.movement && s.movement.end === data?.movementEnd).length
   const awaitingMovement = stations.filter(s => !s.movement).length
 
@@ -105,11 +107,11 @@ export default function WeeklyReport() {
               <p className={css.headline}>{headline(data.stations)}</p>
               <dl className={css.facts}>
                 <div><dt>Most rain in the period</dt><dd>{wettest ? `${wettest.name}, ${wettest.window!.total} mm` : 'Unavailable'}</dd></div>
-                <div><dt>High on all 5 days</dt><dd>{noRisk.length === stations.length ? 'Unavailable' : `${stations.filter(s => highDays(s) === 5).length} stations`}</dd></div>
+                <div><dt>Most rain forecast, next 4 days</dt><dd>{wetAhead ? `${wetAhead.name}, ${wetAhead.mm} mm` : 'Unavailable'}</dd></div>
                 <div><dt>Highest level this week</dt><dd>{week && week.reportedDates.length ? (week.highest ? LEVEL_WORD[week.highest] : 'unavailable') : 'No report'}</dd></div>
                 <div><dt>Alerts raised this week</dt><dd>{week && week.reportedDates.length ? `${week.alertsTotal}${week.busiest ? `, most at ${week.busiest.names.join(', ')}` : ''}` : 'No report'}</dd></div>
                 <div><dt>Stations with a risk level</dt><dd>{stations.length - noRisk.length} of {stations.length}</dd></div>
-                <div><dt>Ground movement</dt><dd>{data.movementEnd ? `Latest record ${date(data.movementEnd, true)}, ${currentMovement} of ${stations.length} stations` : 'No ground movement records yet'}{awaitingMovement ? `; ${awaitingMovement} awaiting live GNSS data` : ''}</dd></div>
+                <div><dt>Ground movement</dt><dd>{data.movementEnd ? `Latest record ${date(data.movementEnd, true)}, ${currentMovement} of ${stations.length} stations` : 'Awaiting live GNSS data'}{data.movementEnd && awaitingMovement ? `; ${awaitingMovement} awaiting live GNSS data` : ''}</dd></div>
               </dl>
               <div className={css.ai}>
                 <h2>AI SUMMARY</h2>
@@ -155,7 +157,7 @@ export default function WeeklyReport() {
 
             <section className={css.panel}>
               <h2>RAIN, LAST 7 COMPLETE DAYS</h2>
-              <p className={css.hint}>Open-Meteo model data, compared with the 7 days before. Daily bars share one scale; the tallest is {rainMax.toFixed(1)} mm.</p>
+              <p className={css.hint}>ECMWF model data (via Open-Meteo), compared with the 7 days before. Daily bars share one scale; the tallest is {rainMax.toFixed(1)} mm.</p>
               <div className={css.scroll}>
                 <table>
                   <thead>
@@ -213,7 +215,7 @@ export default function WeeklyReport() {
             <section className={css.panel}>
               <h2>OUTLOOK, TODAY AND THE NEXT 4 DAYS</h2>
               <p className={css.hint}>
-                From the experimental weather model. Sorted by today’s level, then by days at High. This is a forecast, not history.
+                Level now, from the rain risk model (experimental, updated every 3 hours), then an estimated level and forecast rain per day. {ESTIMATE_NOTE} Sorted by level, then by rain in the next 4 days.
                 {usingRule.length ? ` * Backup rain rule (24-hour windows) for ${usingRule.map(s => s.name).join(', ')}, because the model did not answer.` : ''}
                 {noRisk.length ? ' A station without a level must not be read as low risk.' : ''}
               </p>
@@ -226,7 +228,7 @@ export default function WeeklyReport() {
                     {stations.map(s => (
                       <tr key={s.id}>
                         <td className={css.name}><Link href={`/station/${s.id}`}>{s.name}</Link>{s.risk?.basis === 'rain rule' ? ' *' : ''}</td>
-                        {[0, 1, 2, 3, 4].map(i => <td key={i}><Level level={s.risk?.next[i]?.level} /></td>)}
+                        {[0, 1, 2, 3, 4].map(i => { const n = s.risk?.next[i]; return <td key={i}>{i > 0 && s.risk?.rain ? <>{n?.level && <><Level level={n.level} /> Est. · </>}{n && n.rainDay !== null ? `${n.rainDay} mm` : '—'}</> : <Level level={n?.level} />}</td> })}
                       </tr>
                     ))}
                   </tbody>
@@ -236,7 +238,7 @@ export default function WeeklyReport() {
 
             <section className={css.panel}>
               <h2>GROUND MOVEMENT, SUPPORTING DATA</h2>
-              <p className={css.hint}>Not combined with the weather risk. GNSS demo dataset, latest 7 records per station. Records from another period are marked.</p>
+              <p className={css.hint}>{data.movementEnd ? 'Not combined with the weather risk. Latest 7 records per station. Records from another period are marked.' : 'Awaiting live GNSS data. No ground movement readings have been received yet.'}</p>
               <div className={css.scroll}>
                 <table>
                   <thead>
@@ -265,8 +267,8 @@ export default function WeeklyReport() {
             <section className={css.panel}>
               <h2>ABOUT THIS REPORT</h2>
               <ul>
-                <li>Rain and weather come from Open-Meteo model data, not rain gauges.</li>
-                <li>The weather risk model is experimental. Do not treat its levels as validated operational warnings.</li>
+                <li>Rain and weather are ECMWF model data (via Open-Meteo), not rain gauges.</li>
+                <li>The rain risk model is experimental. It learned from past extreme rain, not from landslides. Do not treat its levels as validated operational warnings.</li>
                 <li>Risk history comes from the newest report saved on each day. A day without a saved report shows No report.</li>
                 <li>The AI summary is the only AI-written text. Everything else is calculated from the data.</li>
               </ul>

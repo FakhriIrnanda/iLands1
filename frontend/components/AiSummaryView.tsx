@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Brain } from 'lucide-react'
 import { C } from '@/lib/theme'
 import { prettyDate } from '@/lib/dailyReportView'
-import { featureRows, gnssBars, networkRows, regionCaveat, scoreMeter, summaryCard, MODEL_CUTS } from '@/lib/aiSummaryView'
+import { modelName, reasonRows } from '@/lib/rainReason'
+import { sourceLine, briefingDrift, gnssBars, networkRows, summaryCard } from '@/lib/aiSummaryView'
 import { STATION_LIST, type Region } from '@/lib/stations'
 import type { StationRiskLevel } from '@/lib/stationRisk'
+import { ESTIMATE_NOTE } from '@/lib/stationRisk'
 import type { Briefing } from '@/lib/briefing'
 import { useStationRisk } from '@/lib/useStationRisk'
 import { LEVEL_WORD } from '@/lib/reportSummary'
@@ -61,8 +63,8 @@ const dayLabel = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? prettyDate(d) :
 export default function AiSummaryView() {
   const router = useRouter()
   const [region, setRegion] = useState<'All' | Region>('All')
-  const [id, setId] = useState('BAKO')
-  const { riskMap, error: riskError } = useStationRisk()
+  const [id, setId] = useState('RNGT')
+  const { riskMap, error: riskError, updatedAt } = useStationRisk()
   const summary = useJson<Summary>('/api/daily-report/summary')
   const ground = useJson<Ground>(`/api/station/${id}`)
 
@@ -70,11 +72,9 @@ export default function AiSummaryView() {
   const risk = riskMap[id]
   const answered = Object.keys(riskMap).length > 0
   const waiting = !answered ? (riskError ? 'Weather risk is unavailable. Do not read this as low risk.' : 'Loading weather risk.') : null
-  const caveat = regionCaveat(station.region)
-  const meter = risk ? scoreMeter(risk.score, risk.level) : null
-  const factors = featureRows(risk?.features ?? null)
   const card = summary.state === 'ok' ? summaryCard(summary.data) : null
   const briefing = summary.state === 'ok' ? summary.data.briefing : null
+  const drift = briefing ? briefingDrift(briefing, STATION_LIST, riskMap) : null
   const rows = ground.state === 'ok' ? ground.data.last30 : []
   const anomalyDays = rows.filter(r => r.anomaly === 'YES').length
 
@@ -104,6 +104,7 @@ export default function AiSummaryView() {
           <h2>TODAY’S BRIEFING</h2>
           {summary.state === 'loading' && <p className={w.empty}>Loading the summary.</p>}
           {summary.state === 'error' && <p className={w.empty} role="alert">The summary could not be loaded.</p>}
+          {drift && <p className={s.note} role="status">This briefing is out of date. It was written from a saved report{card?.builtLabel ? ` (${card.builtLabel.replace('Built ', 'built ')})` : ''}. Right now: {drift}. Use the live figures below.</p>}
           {briefing && <p className={w.headline}>{briefing.headline}</p>}
           {card?.text && <p className={w.aiText}>{card.text}</p>}
           {card?.notice && <p className={w.empty}>No summary: {card.notice}</p>}
@@ -120,7 +121,7 @@ export default function AiSummaryView() {
                 <h3>CHANGED SINCE YESTERDAY</h3>
                 {briefing.changes === null ? <p className={w.empty}>No report from yesterday to compare with.</p>
                   : briefing.changes.length === 0 ? <p className={w.empty}>No site changed level.</p>
-                  : <ol>{briefing.changes.map(c => <li key={c.name}><b>{c.name}</b> <Level level={c.from} /> → <Level level={c.to} /></li>)}</ol>}
+                  : <ol>{briefing.changes.map(c => <li key={c.name}><b>{c.name}</b> <Level level={c.from} /> → <Level level={c.to} />{c.why && <small> {c.why}</small>}</li>)}</ol>}
               </div>
             </div>
           )}
@@ -148,40 +149,24 @@ export default function AiSummaryView() {
             <>
               <p className={s.current}>
                 <Level level={risk?.level} />
-                <span>{!risk ? 'No level for this site.' : risk.basis === 'risk model' ? 'From the risk model (experimental).' : 'From the backup rain rule: the risk model did not answer.'}</span>
+                <span>{!risk ? 'No level for this site.' : risk.rain ? modelName(risk) : 'From the backup rain rule: the risk model did not answer.'}{risk ? ` ${sourceLine(updatedAt)}` : ''}</span>
               </p>
-              {meter && risk && (
-                <div className={s.meter}>
-                  <p>Model score <b>{risk.score!.toFixed(3)}</b></p>
-                  <div className={s.bar} role="img" aria-label={`Model score ${risk.score!.toFixed(3)}, ${LEVEL_WORD[risk.level]}. ${meter.note}`}>
-                    <span className={s.low}>Low</span><span className={s.medium}>Medium</span><span className={s.high}>High</span>
-                    <i style={{ left: `${meter.position}%` }} />
-                  </div>
-                  <div className={s.ticks} aria-hidden="true">
-                    <span style={{ left: '33.33%' }}>{MODEL_CUTS.medium}</span><span style={{ left: '66.67%' }}>{MODEL_CUTS.high}</span>
-                  </div>
-                  <p className={w.hint}>{meter.note} The score ranks how much today’s weather resembles past event days. It is not the probability of a landslide.</p>
-                </div>
-              )}
-              {factors.length > 0 && (
-                <>
-                  <dl className={s.cells}>{factors.map(f => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
-                  <p className={w.hint}>Today’s inputs to the risk model. Rain and soil moisture are the higher of today and yesterday; temperature and humidity are the mean of both.</p>
-                </>
+              {risk?.rain && (
+                <dl className={s.cells}>{reasonRows(risk.rain).map(r => <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd><small>{r.detail}</small></div>)}</dl>
               )}
             </>
           )}
-          {caveat && <p className={s.note}>{caveat}</p>}
         </section>
 
         <section className={w.panel}>
           <h2>OUTLOOK, TODAY AND THE NEXT 4 DAYS</h2>
+          {risk?.rain && <p className={w.hint}>Level now, then forecast rain and an estimated level per day. {ESTIMATE_NOTE}</p>}
           {waiting ? <p className={w.empty}>{waiting}</p> : !risk ? <p className={w.empty}>Unavailable for this site.</p> : (
             <dl className={s.cells}>
               {risk.next.map(d => (
                 <div key={d.date}>
                   <dt>{dayLabel(d.date)}</dt>
-                  <dd><Level level={d.level} /></dd>
+                  {(d.level || !risk.rain) && <dd><Level level={d.level} />{d.estimate && d.level && <small> Est.</small>}</dd>}
                   <small>{d.rainDay === null ? 'Rain unavailable' : `${d.rainDay} mm rain`}</small>
                 </div>
               ))}
@@ -209,14 +194,14 @@ export default function AiSummaryView() {
           {waiting ? <p className={w.empty}>{waiting}</p> : (
             <div className={w.scroll}>
               <table>
-                <thead><tr><th>Site</th><th>Region</th><th>Today</th><th className={w.num}>Days at High, of 5</th></tr></thead>
+                <thead><tr><th>Site</th><th>Region</th><th>Today</th><th className={w.num}>Rain, next 4 days, mm</th></tr></thead>
                 <tbody>
                   {networkRows(STATION_LIST, riskMap).filter(r => region === 'All' || r.region === region).map(r => (
                     <tr key={r.id} className={r.id === id ? s.selected : undefined}>
                       <td className={w.name}><button className={s.pick} onClick={() => setId(r.id)}>{r.name}</button></td>
                       <td>{r.region}</td>
                       <td><Level level={r.level} /></td>
-                      <td className={w.num}>{r.level ? r.highDays : '—'}</td>
+                      <td className={w.num}>{r.rainAhead === null ? '—' : r.rainAhead.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>

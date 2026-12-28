@@ -56,7 +56,13 @@ function parseNum(v: string): number | null {
   return isNaN(n) ? null : n
 }
 
+// No GNSS unit is installed at the listed sites yet: the files in public/data are not real-time and not measured at these
+// points. While this is false every station shows "Awaiting live GNSS data". Set it to true only once each file holds
+// readings from that site.
+const GNSS_RECORDS_ENABLED: boolean = false
+
 export function parseStationCSV(stationId: string): GNSSRow[] {
+  if (!GNSS_RECORDS_ENABLED) return []
   const filePath = path.join(process.cwd(), 'public', 'data', `${stationId}_processed.csv`)
   if (!fs.existsSync(filePath)) return []
 

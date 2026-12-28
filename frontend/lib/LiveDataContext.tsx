@@ -8,7 +8,7 @@ import { STATION_IDS } from './stations'
  * so each station is requested once a minute no matter how many components show it.
  *
  *   const { liveMap, refresh } = useLiveData()
- *   liveMap['BAKO'].current.risk ...        // payload exactly as returned by /api/live/[id]
+ *   liveMap['RNGT'].current.risk ...        // payload exactly as returned by /api/live/[id]
  *   await refresh()                         // poll right now (e.g. after changing a simulation scenario)
  */
 export type LiveReading = any

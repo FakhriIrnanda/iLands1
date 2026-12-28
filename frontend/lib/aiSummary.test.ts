@@ -19,31 +19,31 @@ const report = (sites: SiteReport[]): DailyReport => ({
   counts: { total: sites.length, byRegion: {}, weatherOk: 0, weatherStale: 0, weatherOffline: 0, gnssOk: 0, gnssStale: 0, gnssOffline: 0, gnssAwaiting: 0 },
   gnssFeedNote: null,
 })
-const good = 'Pekan is at High weather risk, with 12.5 mm of rain in the past 24 hours.'
+const good = 'Lembing is at High weather risk, with 12.5 mm of rain in the past 24 hours.'
 const replies = (...texts: string[]) => { let i = 0; return vi.fn<ChatFn>(async () => texts[i++]) }
 afterEach(() => vi.restoreAllMocks())
 
 describe('summaryFacts', () => {
   it('lists each site with level, rain and forecast, and no GNSS', () => {
-    const f = summaryFacts(report([site('Pekan', 'HIGH'), site('Rompin', null, null)]))!
-    expect(f).toContain('Pekan (Pahang): weather risk now High (risk model); rain past 24 hours 12.5 mm')
+    const f = summaryFacts(report([site('Lembing', 'HIGH'), site('Rompin', null, null)]))!
+    expect(f).toContain('Lembing (Pahang): weather risk now High (risk model); rain past 24 hours 12.5 mm')
     expect(f).toContain('+24h 30 mm Medium; +48h unavailable; +72h 4 mm Low')
     expect(f).toContain('Rompin (Pahang): weather risk now no level available; rain past 24 hours unavailable')
     expect(f).not.toMatch(/gnss|mm\/day/i)
   })
   it('is null when no site has a level', () => {
-    expect(summaryFacts(report([site('Pekan', null)]))).toBeNull()
+    expect(summaryFacts(report([site('Lembing', null)]))).toBeNull()
   })
 })
 
 describe('writeSummary', () => {
-  const r = report([site('Pekan', 'HIGH')])
+  const r = report([site('Lembing', 'HIGH')])
   it('says so when there is no key', async () => {
     expect(await writeSummary(r, null, 15000)).toEqual({ text: null, note: 'No AI key is configured.' })
   })
   it('does not call the AI without any level or without time', async () => {
     const chat = replies(good)
-    expect((await writeSummary(report([site('Pekan', null)]), chat, 15000)).note).toBe('No weather level to summarise.')
+    expect((await writeSummary(report([site('Lembing', null)]), chat, 15000)).note).toBe('No weather level to summarise.')
     expect((await writeSummary(r, chat, 1000)).note).toBe('Skipped: not enough time left for the AI.')
     expect(chat).not.toHaveBeenCalled()
   })
@@ -52,10 +52,10 @@ describe('writeSummary', () => {
   })
   it('retries once, sending back the rejected text', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const chat = replies('Pekan had 999 mm of rain.', good)
+    const chat = replies('Lembing had 999 mm of rain.', good)
     expect((await writeSummary(r, chat, 15000)).text).toBe(good)
     const second = chat.mock.calls[1][0]
-    expect(second.at(-2)).toEqual({ role: 'assistant', content: 'Pekan had 999 mm of rain.' })
+    expect(second.at(-2)).toEqual({ role: 'assistant', content: 'Lembing had 999 mm of rain.' })
     expect(second.at(-1)!.content).toMatch(/^That text was rejected/)
   })
   it('drops the text after two rejections', async () => {
@@ -72,17 +72,17 @@ describe('writeSummary', () => {
 
 describe('briefing in the summary', () => {
   it('puts the changes since yesterday in the facts', () => {
-    const r = report([site('Pekan', 'HIGH')])
-    r.briefing = { headline: '', watch: [], changes: [{ name: 'Pekan', from: 'MEDIUM', to: 'HIGH' }] }
-    expect(summaryFacts(r)).toContain('Changes since yesterday: Pekan went from Medium to High.')
+    const r = report([site('Lembing', 'HIGH')])
+    r.briefing = { headline: '', watch: [], changes: [{ name: 'Lembing', from: 'MEDIUM', to: 'HIGH' }] }
+    expect(summaryFacts(r)).toContain('Changes since yesterday: Lembing went from Medium to High.')
     r.briefing.changes = []
     expect(summaryFacts(r)).toContain('Changes since yesterday: no site changed level.')
   })
 })
 
 describe('summary stays short and counts nothing', () => {
-  it.each(['Most sites are at Medium risk.', 'The majority are Low.', 'Selangor is mostly Low.', `Pekan is at High risk. ${'x'.repeat(450)}`])('rejects %s', async bad => {
+  it.each(['Most sites are at Medium risk.', 'The majority are Low.', 'Selangor is mostly Low.', `Lembing is at High risk. ${'x'.repeat(450)}`])('rejects %s', async bad => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect((await writeSummary(report([site('Pekan', 'HIGH')]), async () => bad, 15000)).text).toBeNull()
+    expect((await writeSummary(report([site('Lembing', 'HIGH')]), async () => bad, 15000)).text).toBeNull()
   })
 })

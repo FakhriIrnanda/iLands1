@@ -2,16 +2,16 @@
 
 A landslide monitoring dashboard for Cameron Highlands, Selangor and Pahang (Malaysia). It shows where each monitoring site is, how healthy its data feeds are, what the weather risk is now, and what rain is forecast for the next 24, 48 and 72 hours.
 
-> **Status: demo / research prototype.** The weather risk model is experimental and has not been validated outside Cameron Highlands. Do not use it as the only basis for safety decisions.
+> **Status: demo / research prototype.** The weather risk model is experimental. In a 2026 test it caught 47 % of extreme-rain periods, and 13 % of its alarms were followed by extreme rain. It has not been validated as a landslide warning. Do not use it as the only basis for safety decisions.
 
 ## What it does
 
-- **Command Center map.** All 14 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
+- **Command Center map.** All 13 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
 - **Station pages.** Latest readings, ground-movement charts (GNSS East / North / Up) and sensor status for each site.
-- **Weather risk.** A Random Forest model trained on ERA5 rainfall, soil moisture, temperature and humidity gives the current risk level. A simple rain rule (24 h rainfall) is used for the 24 / 48 / 72 h outlook and as a backup when the model is unreachable.
-- **Daily report.** Saved automatically every 3 hours. Per site: weather and GNSS feed status, latest data time, readings, forecast with levels, alerts and missing-data hours. Open any past day on the Reports page.
+- **Weather risk.** A level per site (Low, Medium, High), recomputed every 3 hours from ECMWF weather model data. It combines the chance of extreme rain in the next 24 hours (a logistic regression trained on Feb 2024 to Dec 2025) with how much rain has already fallen. Flat sites stop at Medium. It learned from past extreme rain, not from landslides, so it is not the probability of a landslide. Days ahead show forecast rain and an estimated level, marked Est., which is much less reliable. A simple rain rule (24 h rainfall) is the backup when the model service does not answer.
+- **Daily report.** Saved automatically every hour (GitHub may delay or skip some runs). Per site: weather and GNSS feed status, latest data time, readings, rain forecast, alerts and missing-data hours. Open any past day on the Reports page.
 - **Weekly report.** A fixed 7-day recap built from the saved daily reports: risk history, rain, data health, and a short outlook. Print or save as PDF.
-- **AI Summary.** A short AI-written overview of the network (weather only, checked against the report figures), with model inputs, a 5-day outlook and recorded ground movement per site.
+- **AI Summary.** A short AI-written overview of the network (weather only, checked against the report figures), with the reasons behind each level, a 5-day rain outlook and recorded ground movement per site.
 - **Alerts and simulator.** Alert feed with an audit trail and a scenario simulator for training.
 
 Weather risk is the main verdict. GNSS ground movement is shown next to it and is never silently combined with it. Sites that have no GNSS data yet say **Awaiting live GNSS data**, never "low risk" or "0".
@@ -20,24 +20,24 @@ Weather risk is the main verdict. GNSS ground movement is shown next to it and i
 
 | Region | Sites | GNSS |
 |---|---|---|
-| Cameron Highlands (5) | BAKO, CUSV, MYVA, SAMP, RTTR | Live |
+| Cameron Highlands (5) | RNGT, TNRT, BRCH, HKNT, RLTR | Live |
 | Selangor (6) | FT01, FT29, FT31, FT55A, FT55B, FT68 | Planned |
-| Pahang (3) | SLEM (Sungai Lembing), PEKN (Pekan), ROMP (Kuala Rompin) | Planned |
+| Pahang (2) | SLEM (Sungai Lembing), ROMP (Kuala Rompin) | Planned |
 
 FT55A and the Pahang sites use approximate coordinates, and the reports mark them as such. Sites and coordinates are defined in one place: `frontend/lib/stations.ts`.
 
 ## How it fits together
 
 ```
-Open-Meteo (weather, ERA5) ─┐
+ECMWF via Open-Meteo ───────┐
 GNSS CSV / /api/ingest ─────┼─▶ Next.js app (frontend/) ──▶ Map, reports, alerts
 FastAPI risk model ─────────┘        │
  (services/ml)                       └─▶ Daily snapshots ──▶ Vercel Blob (or local files)
 ```
 
 - `frontend/` is the Next.js 14 app (React, TypeScript, Leaflet / MapLibre, Recharts). It also hosts the API routes under `frontend/app/api/`.
-- `services/ml/` is the FastAPI service that serves the weather risk model (`/weather-risk`, `/health`). It is deployed separately; the app reads its address from `WEATHER_RF_URL`.
-- `.github/workflows/daily-report.yml` runs the report job every 3 hours (GitHub Actions).
+- `services/ml/` is the FastAPI service that serves the weather risk model (`/rain-level`, `/health`). The model is one small file, `Model/ecmwf_rain_3h.json`. It is deployed separately; the app reads its address from `WEATHER_RF_URL`.
+- `.github/workflows/daily-report.yml` runs the report job every hour (GitHub Actions).
 
 ## Run it locally
 
@@ -55,7 +55,7 @@ pip install -r requirements.txt
 uvicorn server:app --reload --port 8000
 ```
 
-Without the model service the app still works and falls back to the rain rule. Without a Blob token, daily reports are saved as files in `frontend/reports/daily/`.
+No setting is needed to choose the model. Without the model service the app still works and falls back to the rain rule. Without a Blob token, daily reports are saved as files in `frontend/reports/daily/`.
 
 ### Environment variables
 
@@ -69,7 +69,7 @@ Create `frontend/.env.local`:
 | `INGEST_API_KEY` | Key for sending sensor data to `/api/ingest` |
 | `GROQ_API_KEY` | Optional, for the AI-written text summaries |
 
-On GitHub, add `CRON_SECRET` as an Actions repository secret so `.github/workflows/daily-report.yml` can run every 3 hours.
+On GitHub, add `CRON_SECRET` as an Actions repository secret so `.github/workflows/daily-report.yml` can run every hour.
 
 ### Tests and build
 

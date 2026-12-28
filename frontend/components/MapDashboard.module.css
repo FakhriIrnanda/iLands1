@@ -134,6 +134,7 @@
 .days { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; min-width: 0; }
 .days > p { grid-column: 1 / -1; align-self: center; color: var(--c-muted); }
 .day { position: relative; overflow: hidden; padding: 7px 10px 8px; border-radius: 8px; border-bottom: 3px solid var(--level); background: color-mix(in srgb, var(--c-deep) 55%, transparent); }
+.day.estimate { border-bottom-style: dashed; }
 .day > i { position: absolute; right: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--c-accent) 20%, transparent); }
 .day > div, .day > em { position: relative; }
 .day > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; font-size: 11px; color: var(--c-muted); }
@@ -216,17 +217,24 @@
 .nowBtn { padding: 6px 10px; background: var(--c-elevated); border: 1px solid var(--c-border); border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; }
 .nowBtn:disabled { opacity: 0.4; cursor: default; }
 
-.probe :global(.leaflet-popup-content-wrapper) { background: var(--c-glass); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 12px; box-shadow: var(--c-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.probe :global(.leaflet-popup-tip) { background: var(--c-glass); border: 1px solid var(--c-border); }
-.probe :global(.leaflet-popup-content) { margin: 10px 12px; font-size: 12px; line-height: 1.5; }
-.probe :global(a.leaflet-popup-close-button) { color: var(--c-muted); }
-.probeHead { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; }
-.probeTime { margin-bottom: 6px; font-size: 10px; color: var(--c-muted); }
-.probeRow { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; }
-.probeRow span { color: var(--c-muted); }
-.probeNote { margin-top: 6px; font-size: 10px; color: var(--c-muted); }
+.probe { position: absolute; z-index: 1000; top: 78px; right: 362px; width: 272px; padding: 12px 14px; cursor: default; background: var(--c-glass); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 12px; box-shadow: var(--c-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font: 13px/1.45 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.probe .cells { margin-top: 10px; }
+.probe .cells > div { font-size: 11px; }
+.probeHead { display: block; padding-right: 30px; font-size: 14px; line-height: 1.3; }
+.probeTime { margin-top: 3px; font-size: 11px; color: var(--c-muted); }
+.app .probe .probeNote { margin-top: 8px; font-size: 11px; color: var(--c-muted); }
+.probeClose { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.app .probeClose { font-size: 20px; line-height: 1; color: var(--c-muted); }
+.app .probeClose:hover { background: var(--c-elevated); color: var(--c-text); }
+.probePoint { border: 3px solid #fff; border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6); }
+/* below the map buttons when both do not fit side by side */
+@media (max-width: 1280px) { .probe { top: 120px; } }
 
 @media (max-width: 900px) {
   .timebar { position: static; order: 3; }
   .wxPanel { width: auto; }
+  .probe { top: auto; right: 8px; bottom: 8px; left: 8px; width: auto; padding: 10px 12px; }
+  .probe .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .probe .cells b { font-size: 15px; }
 }
+.listSource { margin: 0; padding: 0 14px 6px; font-size: 10px; color: var(--muted); }

@@ -55,7 +55,7 @@ export function WxPanel({ variable, onVariable, wind, onWind, speed, onSpeed, gr
       <div className={css.wxNote}>
         {gridError && !grid ? <span style={{ color: C.warning }}>Weather grid unavailable</span>
           : !grid ? 'Loading grid…'
-          : <>Source: Open-Meteo model data. ~15 km grid around Cameron Highlands, ~220 km across Malaysia and Indonesia. Updated {new Date(grid.fetchedAt).toLocaleTimeString('en-GB')}. Click the map for values at that point.</>}
+          : <>Source: ECMWF model data (via Open-Meteo). ~15 km grid around Cameron Highlands, ~220 km across Malaysia and Indonesia. Updated {new Date(grid.fetchedAt).toLocaleTimeString('en-GB')}. Click the map for values at that point.</>}
       </div>
     </div>
   )

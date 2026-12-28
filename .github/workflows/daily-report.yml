@@ -1,10 +1,11 @@
 name: Daily report
 
-# Builds and saves a report snapshot (with the AI summary) every 3 hours: 08:30, 11:30, 14:30 and so on, Malaysia time.
+# Builds and saves a report snapshot (with the AI summary) every hour at minute 17. GitHub often delays or skips scheduled runs,
+# so an hourly schedule keeps a snapshot about every 3 hours or better; two runs in the same hour overwrite each other.
 # Needs the repository secret CRON_SECRET (same value as in Vercel). Optional repository variable APP_URL.
 on:
   schedule:
-    - cron: '30 */3 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 jobs:

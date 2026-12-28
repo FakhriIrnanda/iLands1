@@ -1,4 +1,4 @@
-import { fetchOpenMeteo } from './openMeteo'
+import { fetchOpenMeteo, SOURCE } from './openMeteo'
 import { diskGet, diskSet } from './diskCache'
 import { GRID_HOURS, GRID_NOW_IDX, type WeatherGrid } from './weatherTypes'
 
@@ -20,7 +20,7 @@ async function fetchRegion(): Promise<WeatherGrid> {
     `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p => p.lat).join(',')}` +
     `&longitude=${pts.map(p => p.lon).join(',')}` +
     `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover` +
-    `&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur&past_days=1&forecast_days=7`
+    `&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur&past_days=1&forecast_days=7${SOURCE}`
 
   const j = await fetchOpenMeteo(url, 90000)
   const locs: any[] = Array.isArray(j) ? j : [j]
@@ -55,11 +55,11 @@ async function fetchRegion(): Promise<WeatherGrid> {
 }
 
 export async function getWeatherRegion(): Promise<WeatherGrid> {
-  if (!cache) cache = diskGet<WeatherGrid>('region')      // survives a server reload
+  if (!cache) cache = diskGet<WeatherGrid>('region-ecmwf')      // survives a server reload
   if (cache && Date.now() - cache.at < TTL_MS) return cache.data
   if (!inflight) {
     inflight = fetchRegion()
-      .then(data => { cache = { at: Date.now(), data }; diskSet('region', cache.at, data); return data })
+      .then(data => { cache = { at: Date.now(), data }; diskSet('region-ecmwf', cache.at, data); return data })
       .catch(err => { if (cache) return cache.data; throw err })     // serve the last good grid rather than failing
       .finally(() => { inflight = null })
   }

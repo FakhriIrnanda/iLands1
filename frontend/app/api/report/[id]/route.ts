@@ -33,7 +33,7 @@ async function writeNarrative(facts: string): Promise<ReportPayload['narrative']
           model: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
           max_tokens: 1200, reasoning_effort: 'low', temperature: 0.2,
           messages: [
-            { role: 'system', content: 'You restate monitoring figures in plain English. Use only the facts given. Copy numbers exactly as written, including decimals; never calculate, round, total or count anything yourself. The 5-day figures are a forecast of today and the coming days, never past days. No thresholds, causes, interpretations, predictions, advice or safety judgements. Plain text, no headings, no lists. Write 2 or 3 short sentences, under 450 characters. Give the overall picture; do not repeat the figures for every station, the tables already show them.' },
+            { role: 'system', content: 'You restate monitoring figures in plain English. Use only the facts given. Copy numbers exactly as written, including decimals; never calculate, round, total or count anything yourself. The figures for the next 4 days are a rain forecast, never past days. No thresholds, causes, interpretations, predictions, advice or safety judgements. Plain text, no headings, no lists. Write 2 or 3 short sentences, under 450 characters. Give the overall picture; do not repeat the figures for every station, the tables already show them.' },
             { role: 'user', content: facts },
             ...(rejected ? [{ role: 'assistant', content: rejected }, { role: 'user', content: `That text was rejected: ${reason}. Rewrite it and follow every rule.` }] : []),
           ],
