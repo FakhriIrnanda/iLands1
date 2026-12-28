@@ -20,13 +20,14 @@ interface Reply { at: string; sites: Record<string, Site> }
 const FC = 'precipitation_previous_day1,precipitation_previous_day2'
 
 async function fetchWeather(): Promise<Weather> {
-  const key = `rain-level-3h:${STATION_LIST.map(s => `${s.lat},${s.lon}`).join(';')}`
+  // One day more than the 24 h needed: weather stored just before midnight must still reach 24 h ahead just after it.
+  const key = `rain-level-3h-v2:${STATION_LIST.map(s => `${s.lat},${s.lon}`).join(';')}`
   const hit = diskGet<Weather>(key)
   if (hit && Date.now() - hit.at < WEATHER_TTL_MS) return hit.data
   const where = `latitude=${STATION_LIST.map(s => s.lat).join(',')}&longitude=${STATION_LIST.map(s => s.lon).join(',')}&timezone=Asia%2FKuala_Lumpur`
   const [past, fc] = await Promise.all([
     fetchOpenMeteo(`https://api.open-meteo.com/v1/forecast?${where}&hourly=precipitation&models=ecmwf_ifs&past_days=33&forecast_days=6`),
-    fetchOpenMeteo(`https://previous-runs-api.open-meteo.com/v1/forecast?${where}&hourly=${FC}&models=ecmwf_ifs025&past_days=3&forecast_days=2`),
+    fetchOpenMeteo(`https://previous-runs-api.open-meteo.com/v1/forecast?${where}&hourly=${FC}&models=ecmwf_ifs025&past_days=3&forecast_days=3`),
   ])
   if (past?.length !== STATION_LIST.length || fc?.length !== STATION_LIST.length) throw new Error('Open-Meteo did not answer for every site')
   const data = { past: past.map((x: any) => x.hourly), fc: fc.map((x: any) => x.hourly), fetchedAt: new Date().toISOString() }
