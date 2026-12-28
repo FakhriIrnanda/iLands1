@@ -81,6 +81,7 @@ describe('getWeek', () => {
     const calls: string[] = []
     const s: ReportStore = {
       put: async () => list[0],
+      remove: async () => {},
       list: async () => list,
       get: async id => { calls.push(id); return reports[id] ?? null },
     }

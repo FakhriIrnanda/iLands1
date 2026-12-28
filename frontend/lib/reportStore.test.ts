@@ -56,6 +56,12 @@ describe('fileStore', () => {
   it('lists nothing when the folder does not exist yet', async () => {
     expect(await fileStore(path.join(dir, 'missing')).list()).toEqual([])
   })
+  it('removes the given snapshots only; an unknown or unsafe id is ignored', async () => {
+    await store.put(report('2026-12-17T23:00:00Z'))
+    await store.put(report('2026-12-18T05:00:00Z'))
+    await store.remove(['2026-12-18T07', '2026-01-01T07', '../secret'])
+    expect(fs.readdirSync(dir)).toEqual(['2026-12-18T13.json'])
+  })
   it('round-trips a report', async () => {
     const r = report('2026-12-17T23:05:00Z')
     await store.put(r)

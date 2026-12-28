@@ -12,6 +12,7 @@ export interface ReportStore {
   put(report: DailyReport): Promise<SnapshotMeta>      // overwrites the same id
   list(): Promise<SnapshotMeta[]>                      // newest first
   get(id: string): Promise<DailyReport | null>         // null for unknown, invalid or unreadable
+  remove(ids: string[]): Promise<void>                 // ignores anything that is not a snapshot id
 }
 
 export function fileStore(dir: string): ReportStore {
@@ -31,6 +32,9 @@ export function fileStore(dir: string): ReportStore {
     async get(id) {
       if (!isSnapshotId(id)) return null
       try { return withCurrentIds(JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as DailyReport) } catch { return null }
+    },
+    async remove(ids) {
+      for (const id of ids.filter(isSnapshotId)) fs.rmSync(path.join(dir, `${id}.json`), { force: true })
     },
   }
 }

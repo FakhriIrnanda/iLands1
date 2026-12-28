@@ -49,7 +49,7 @@ export async function getWeek(store: () => ReportStore, now: Date = new Date()):
   }
 }
 
-const SUMMARY_LOOKBACK = 8                     // about 24 hours of 3-hourly runs
+const SUMMARY_LOOKBACK = 8                     // about 8 hours of hourly runs
 
 /** The newest recent AI summary for the AI Summary page, or the reason there is none. */
 export async function getLatestSummary(store: () => ReportStore): Promise<Response> {

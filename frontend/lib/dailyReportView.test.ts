@@ -1,9 +1,40 @@
 import { describe, it, expect } from 'vitest'
 import type { SiteReport } from './dailyReport'
-import { chartRows, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, selectionNotice } from './dailyReportView'
+import { chartRows, dailyReports, expiredSnapshots, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, selectionNotice } from './dailyReportView'
 import { metaOf } from './snapshotId'
 
 const ids = ['2026-12-18T07', '2026-12-18T13', '2026-12-17T07'].map(metaOf)
+
+describe('dailyReports', () => {
+  const pick = (...x: string[]) => dailyReports(x.map(metaOf)).map(s => s.id)
+  it('keeps four reports of a day with a snapshot every hour', () => {
+    const all = Array.from({ length: 24 }, (_, h) => `2026-12-29T${String(h).padStart(2, '0')}`)
+    expect(pick(...all)).toEqual(['2026-12-29T19', '2026-12-29T13', '2026-12-29T07', '2026-12-29T01'])
+  })
+  it('uses the next snapshot when the one on the hour was missed', () => {
+    expect(pick('2026-12-28T20', '2026-12-28T10', '2026-12-28T09', '2026-12-28T03')).toEqual(['2026-12-28T20', '2026-12-28T09', '2026-12-28T03'])
+  })
+  it('leaves out midnight, which comes before the first report of the day', () => {
+    expect(pick('2026-12-29T00', '2026-12-28T23')).toEqual(['2026-12-28T23'])
+  })
+})
+
+describe('expiredSnapshots', () => {
+  const pick = (today: string, ...x: string[]) => expiredSnapshots(x.map(metaOf), today).map(s => s.id)
+  it('lists hourly snapshots older than 30 days, never the four daily reports', () => {
+    const day = Array.from({ length: 24 }, (_, h) => `2026-11-01T${String(h).padStart(2, '0')}`)
+    const gone = pick('2026-12-29', ...day)
+    expect(gone).toHaveLength(20)
+    for (const h of ['01', '07', '13', '19']) expect(gone).not.toContain(`2026-11-01T${h}`)
+  })
+  it('keeps the report that stands in for a missed one', () => {
+    expect(pick('2026-12-29', '2026-11-01T10', '2026-11-01T09')).toEqual(['2026-11-01T10'])
+  })
+  it('keeps everything from the last 30 days', () => {
+    expect(pick('2026-12-29', '2026-11-29T08', '2026-11-29T07')).toEqual([])
+    expect(pick('2026-12-29', '2026-11-28T08', '2026-11-28T07')).toEqual(['2026-11-28T08'])
+  })
+})
 
 describe('groupByDate', () => {
   it('groups by date, newest date first and newest hour first', () => {
@@ -28,7 +59,7 @@ describe('pickDefault', () => {
 
 describe('selectionNotice', () => {
   it('says there are no reports yet', () => {
-    expect(selectionNotice(null, '2026-12-18')).toBe('No reports yet. The first one is built by the daily job (about 08:30 Malaysia time).')
+    expect(selectionNotice(null, '2026-12-18')).toBe('No reports yet. Reports are made at 01:00, 07:00, 13:00 and 19:00 Malaysia time.')
   })
   it('has no notice when the snapshot is from today', () => {
     expect(selectionNotice(metaOf('2026-12-18T07'), '2026-12-18')).toBeNull()

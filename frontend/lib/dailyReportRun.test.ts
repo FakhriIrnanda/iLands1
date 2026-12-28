@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import type { DailyReport } from './dailyReport'
 import { handleRun, isAuthorised } from './dailyReportRun'
-import type { ReportStore } from './reportStore'
+import { metaOf, type ReportStore } from './reportStore'
 import { StorageNotConfiguredError } from './reportStoreDefault'
 
 describe('isAuthorised', () => {
@@ -30,7 +30,7 @@ function memStore(): ReportStore & { saved: DailyReport[] } {
   return {
     saved,
     put: async r => { saved.push(r); return { id: '2026-12-18T07', date: '2026-12-18', hour: '07' } },
-    list: async () => [], get: async () => null,
+    list: async () => [], get: async () => null, remove: async () => {},
   }
 }
 afterEach(() => { vi.restoreAllMocks() })
@@ -114,6 +114,26 @@ describe('handleRun summary', () => {
     const { saved } = await run({ summarise, now: () => t, collect: async () => { t = 41000; return { ...report } } })
     expect(summarise).not.toHaveBeenCalled()
     expect(saved.summary).toEqual({ text: null, note: 'Skipped: the report took too long to leave time for the AI.' })
+  })
+})
+
+describe('handleRun cleanup', () => {
+  const req = () => new Request('http://localhost/x', { headers: { authorization: 'Bearer secret' } })
+  const old = ['2026-11-01T08', '2026-11-01T07'].map(metaOf)
+  const deps = { ...extra, secret: 'secret', collect: async () => ({ ...report }) }
+  it('deletes old hourly snapshots after saving and keeps the daily report', async () => {
+    const remove = vi.fn(async () => {})
+    const res = await handleRun(req(), { ...deps, store: () => ({ ...memStore(), list: async () => old, remove }) })
+    expect(res.status).toBe(200)
+    expect(remove).toHaveBeenCalledWith(['2026-11-01T08'])
+  })
+  it('deletes nothing when the save fails, and a failed cleanup does not fail the run', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const remove = vi.fn(async () => { throw new Error('no') })
+    const store = { ...memStore(), list: async () => old, remove }
+    expect((await handleRun(req(), { ...deps, store: () => ({ ...store, put: async () => { throw new Error('full') } }) })).status).toBe(500)
+    expect(remove).not.toHaveBeenCalled()
+    expect((await handleRun(req(), { ...deps, store: () => store })).status).toBe(200)
   })
 })
 

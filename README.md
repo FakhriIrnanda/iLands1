@@ -9,7 +9,7 @@ A landslide monitoring dashboard for Cameron Highlands, Selangor and Pahang (Mal
 - **Command Center map.** All 13 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
 - **Station pages.** Latest readings, ground-movement charts (GNSS East / North / Up) and sensor status for each site.
 - **Weather risk.** A level per site (Low, Medium, High), recomputed every 3 hours from ECMWF weather model data. It combines the chance of extreme rain in the next 24 hours (a logistic regression trained on Feb 2024 to Dec 2025) with how much rain has already fallen. Flat sites stop at Medium. It learned from past extreme rain, not from landslides, so it is not the probability of a landslide. Days ahead show forecast rain and an estimated level, marked Est., which is much less reliable. A simple rain rule (24 h rainfall) is the backup when the model service does not answer.
-- **Daily report.** Saved automatically every hour (GitHub may delay or skip some runs). Per site: weather and GNSS feed status, latest data time, readings, rain forecast, alerts and missing-data hours. Open any past day on the Reports page.
+- **Daily report.** Four a day, at 01:00, 07:00, 13:00 and 19:00 Malaysia time. The job itself runs every hour, which also renews the AI summary. Per site: weather and GNSS feed status, latest data time, readings, rain forecast, alerts and missing-data hours. Open any past day on the Reports page.
 - **Weekly report.** A fixed 7-day recap built from the saved daily reports: risk history, rain, data health, and a short outlook. Print or save as PDF.
 - **AI Summary.** A short AI-written overview of the network (weather only, checked against the report figures), with the reasons behind each level, a 5-day rain outlook and recorded ground movement per site.
 - **Alerts and simulator.** Alert feed with an audit trail and a scenario simulator for training.
@@ -37,7 +37,7 @@ FastAPI risk model ─────────┘        │
 
 - `frontend/` is the Next.js 14 app (React, TypeScript, Leaflet / MapLibre, Recharts). It also hosts the API routes under `frontend/app/api/`.
 - `services/ml/` is the FastAPI service that serves the weather risk model (`/rain-level`, `/health`). The model is one small file, `Model/ecmwf_rain_3h.json`. It is deployed separately; the app reads its address from `WEATHER_RF_URL`.
-- `.github/workflows/daily-report.yml` runs the report job every hour (GitHub Actions).
+- `.github/workflows/daily-report.yml` runs the report job every hour (GitHub Actions). GitHub skips many runs, so cron-job.org calls the same endpoint every hour as the main trigger.
 
 ## Run it locally
 

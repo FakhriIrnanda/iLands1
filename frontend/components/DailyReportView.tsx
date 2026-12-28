@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, FileText, Printer, RefreshCw } from 'lucide-react'
 import { C } from '@/lib/theme'
 import { klDate, type DailyReport, type Feed, type ForecastWindow, type SiteReport } from '@/lib/dailyReport'
-import { filterSites, groupByDate, hourlySeries, mytTime, pickDefault, prettyDate, selectionNotice } from '@/lib/dailyReportView'
+import { dailyReports, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, prettyDate, selectionNotice } from '@/lib/dailyReportView'
 import type { SnapshotMeta } from '@/lib/snapshotId'
 import type { Region } from '@/lib/stations'
 import type { StationRiskLevel } from '@/lib/stationRisk'
@@ -68,8 +68,9 @@ export default function DailyReportView() {
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then((j: { snapshots: SnapshotMeta[] }) => {
         if (!live) return
-        setSnaps({ state: 'ok', data: j.snapshots })
-        setSelectedId(pickDefault(j.snapshots)?.id ?? null)
+        const reports = dailyReports(j.snapshots)
+        setSnaps({ state: 'ok', data: reports })
+        setSelectedId(pickDefault(reports)?.id ?? null)
       })
       .catch(() => { if (live) setSnaps({ state: 'error' }) })
     return () => { live = false }
@@ -113,7 +114,7 @@ export default function DailyReportView() {
           <FileText size={14} color={C.accent} />
           <div>
             <div className={w.headerTitle}>REPORTS</div>
-            <div className={w.headerSub}>Daily status of all sites, saved several times a day</div>
+            <div className={w.headerSub}>Status of all sites, four reports a day</div>
           </div>
         </div>
         <div className={`${w.headerRight} ${w.noPrint}`}>
