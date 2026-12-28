@@ -16,6 +16,7 @@ function fakeClient(extra: string[] = []) {
     list: vi.fn(async (prefix: string) =>
       Array.from(objects.keys()).concat(extra).filter(p => p.startsWith(prefix)).map(p => ({ pathname: p, url: `mem://${p}` }))),
     readText: vi.fn(async (url: string) => objects.get(url.replace('mem://', '')) ?? null),
+    del: vi.fn(async (paths: string[]) => { for (const p of paths) objects.delete(p) }),
   }
   return client
 }
@@ -44,6 +45,17 @@ describe('blobStore', () => {
     await store.put(report('2026-12-18T05:00:00Z'))
     await store.put(report('2026-12-18T23:00:00Z'))
     expect((await store.list()).map(m => m.id)).toEqual(['2026-12-19T07', '2026-12-18T13', '2026-12-18T07'])
+  })
+  it('removes only the given snapshots and never an invalid id', async () => {
+    const c = fakeClient()
+    const store = blobStore(c)
+    await store.put(report('2026-12-17T23:00:00Z'))
+    await store.put(report('2026-12-18T05:00:00Z'))
+    await store.remove(['2026-12-18T07', '../secret'])
+    expect(c.del).toHaveBeenCalledWith(['daily-reports/2026-12-18T07.json'])
+    expect((await store.list()).map(m => m.id)).toEqual(['2026-12-18T13'])
+    await store.remove([])
+    expect(c.del).toHaveBeenCalledTimes(1)
   })
   it('does not call the client for an invalid id', async () => {
     const c = fakeClient()

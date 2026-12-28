@@ -6,6 +6,7 @@ import { SUMMARY_BUDGET_MS, writeSummary, type SummaryResult } from './aiSummary
 import { groqChat } from './aiSummaryServer'
 import { buildBriefing, yesterdayOf } from './briefing'
 import { addReasons } from './changeReason'
+import { expiredSnapshots } from './dailyReportView'
 import { defaultStore, StorageNotConfiguredError } from './reportStoreDefault'
 
 // Server only. The handler behind /api/daily-report/run, which Vercel Cron (GET) or any scheduler (GET or POST) calls.
@@ -48,6 +49,16 @@ async function yesterdayReport(store: ReportStore, date: string): Promise<DailyR
   }
 }
 
+// Housekeeping after the save: a problem here is only logged, and the next run tries again
+async function removeExpired(store: ReportStore, today: string): Promise<void> {
+  try {
+    const old = expiredSnapshots(await store.list(), today).slice(0, 100).map(m => m.id)
+    if (old.length) await store.remove(old)
+  } catch (e) {
+    console.error('[daily-report cleanup]', e)
+  }
+}
+
 // The summary is extra: nothing here may stop the report from being saved
 async function summaryFor(report: DailyReport, started: number, deps: RunDeps): Promise<SummaryResult> {
   if (deps.now() - started > RUN_SUMMARY_CUTOFF_MS) return { text: null, note: 'Skipped: the report took too long to leave time for the AI.' }
@@ -71,6 +82,7 @@ export async function handleRun(req: Request, deps: RunDeps = defaultDeps()): Pr
     report.briefing = addReasons(buildBriefing(report, previous), report)
     report.summary = await summaryFor(report, started, deps)
     const meta = await store.put(report)
+    await removeExpired(store, report.date)
     return Response.json({ ok: true, id: meta.id, date: meta.date })
   } catch (e) {
     console.error('[daily-report run]', e)

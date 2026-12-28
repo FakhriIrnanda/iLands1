@@ -1,5 +1,5 @@
 import { withCurrentIds } from './stations'
-import { put, list } from '@vercel/blob'
+import { del, put, list } from '@vercel/blob'
 import type { DailyReport } from './dailyReport'
 import { isSnapshotId, metaOf, newestFirst, snapshotId, type ReportStore } from './reportStore'
 
@@ -8,11 +8,12 @@ import { isSnapshotId, metaOf, newestFirst, snapshotId, type ReportStore } from 
 const PREFIX = 'daily-reports/'
 const PATHNAME = new RegExp(`^${PREFIX}(\\d{4}-\\d{2}-\\d{2}T\\d{2})\\.json$`)
 
-/** The three Blob operations the store needs, so tests can swap in a fake. */
+/** The Blob operations the store needs, so tests can swap in a fake. */
 export interface BlobClient {
   put(pathname: string, body: string): Promise<void>                      // overwrites, JSON content type
   list(prefix: string): Promise<{ pathname: string; url: string }[]>      // every page, not just the first
   readText(url: string): Promise<string | null>                           // null when it cannot be read
+  del(pathnames: string[]): Promise<void>
 }
 
 export function blobStore(client: BlobClient): ReportStore {
@@ -35,6 +36,10 @@ export function blobStore(client: BlobClient): ReportStore {
       const text = await client.readText(hit.url)
       if (text === null) return null
       try { return withCurrentIds(JSON.parse(text) as DailyReport) } catch { return null }
+    },
+    async remove(ids) {
+      const paths = ids.filter(isSnapshotId).map(id => `${PREFIX}${id}.json`)
+      if (paths.length) await client.del(paths)
     },
   }
 }
@@ -60,6 +65,9 @@ export function realBlobClient(token: string): BlobClient {
     async readText(url) {
       const res = await fetch(url, { cache: 'no-store' })
       return res.ok ? res.text() : null
+    },
+    async del(pathnames) {
+      await del(pathnames, { token })
     },
   }
 }
