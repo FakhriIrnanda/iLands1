@@ -2,6 +2,7 @@ import type { StationDef } from './stations'
 import type { WeatherPayload } from './weatherTypes'
 import type { StationRisk } from './stationRisk'
 import type { WxRisk } from './weatherRisk'
+import { reasonLine } from './rainReason'
 import type { Briefing } from './briefing'
 
 // Daily report for every site. Pure: no fetch, no file access, no Date.now() (everything takes `now`).
@@ -34,6 +35,7 @@ export interface SiteReport {
     now: { tempC: number | null; rhPct: number | null; windMs: number | null } | null
     rainPast24hMm: number | null; level: WxRisk | null; basis: 'risk model' | 'rain rule' | null
     forecast: ForecastWindow[]; gapHours: number
+    reason?: string | null         // why the level is what it is, in words; absent in older snapshots
   }
   gnss: { feed: Feed; lastAt: string | null; ageDays: number | null }
   alerts: string[]
@@ -92,7 +94,7 @@ function buildSite(inp: SiteInput, now: Date): SiteReport {
   const ageMin = w ? Math.round((now.getTime() - Date.parse(w.fetchedAt)) / 60000) : null
   const level = inp.risk?.level ?? null
   const forecast: ForecastWindow[] = LEADS.map((lead, k) => ({
-    lead, rainMm: w?.days[k]?.rain24 ?? null, level: w?.days[k]?.risk ?? null,
+    lead, rainMm: w?.days[k]?.rain24 ?? null, level: inp.risk?.rain ? null : w?.days[k]?.risk ?? null,   // estimates for the days ahead are too weak for alerts
   }))
   const gapHours = w ? countGapHours(w) : 0
   const gnssFeed = classifyGnssFeed(inp.gnssLastAt, now)
@@ -116,6 +118,7 @@ function buildSite(inp: SiteInput, now: Date): SiteReport {
       rainPast24hMm: w ? rainPast24h(w) : null,
       level, basis: inp.risk?.basis ?? null,
       forecast, gapHours,
+      reason: inp.risk?.rain ? reasonLine(inp.risk.rain) : null,
     },
     gnss: { feed: gnssFeed, lastAt: inp.gnssLastAt, ageDays: gnssAge },
     alerts,

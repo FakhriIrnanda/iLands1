@@ -12,6 +12,7 @@ frontend/.env.local
 
 # OS / editor
 .DS_Store
+.vscode/
 
 # python
 __pycache__/

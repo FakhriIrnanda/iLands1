@@ -13,15 +13,6 @@
 .pick:hover { color: var(--accent); }
 .selected td { background: var(--elevated); }
 
-.meter { max-width: 640px; margin-top: 14px; }
-.bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; text-align: center; }
-.bar span { padding: 5px 0; }
-.low { color: var(--low); background: color-mix(in srgb, var(--low) 18%, transparent); }
-.medium { color: var(--medium); background: color-mix(in srgb, var(--medium) 18%, transparent); }
-.high { color: var(--high); background: color-mix(in srgb, var(--high) 18%, transparent); }
-.bar i { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--text); }
-.ticks { position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
-.ticks span { position: absolute; transform: translateX(-50%); }
 
 
 .briefing { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }

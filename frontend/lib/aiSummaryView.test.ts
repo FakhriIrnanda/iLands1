@@ -1,34 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { featureRows, gnssBars, networkRows, regionCaveat, scoreMeter, summaryCard } from './aiSummaryView'
+import { sourceLine, briefingDrift, gnssBars, networkRows, weatherNow, summaryCard } from './aiSummaryView'
 import type { StationRisk, StationRiskLevel } from './stationRisk'
 
-const risk = (level: StationRiskLevel, high = 0): StationRisk => ({
-  level, score: null, rainDay: null, basis: 'risk model', features: null,
-  next: Array.from({ length: 5 }, (_, i) => ({ date: `d${i}`, level: i < high ? 'HIGH' : 'LOW', rainDay: null })),
+const risk = (level: StationRiskLevel, mm = 0): StationRisk => ({
+  level, rainDay: null, basis: 'risk model',
+  next: Array.from({ length: 5 }, (_, i) => ({ date: `d${i}`, level: null, rainDay: mm })),
 })
 
 describe('networkRows', () => {
-  it('sorts by level, then days at High, then name, with no level last', () => {
+  it('sorts by level, then most rain forecast, then name, with no level last', () => {
     const defs = ['none', 'low', 'medB', 'medA', 'high'].map(id => ({ id, name: id, region: 'Pahang' as const }))
-    const rows = networkRows(defs, { low: risk('LOW'), medB: risk('MEDIUM', 2), medA: risk('MEDIUM'), high: risk('HIGH') })
+    const rows = networkRows(defs, { low: risk('LOW'), medB: risk('MEDIUM', 5), medA: risk('MEDIUM'), high: risk('HIGH') })
     expect(rows.map(r => r.id)).toEqual(['high', 'medB', 'medA', 'low', 'none'])
-    expect(rows[4].level).toBeNull()
-  })
-})
-describe('regionCaveat', () => {
-  it('warns outside Cameron Highlands only', () => {
-    expect(regionCaveat('Cameron Highlands')).toBeNull()
-    expect(regionCaveat('Pahang')).toMatch(/indicative only/)
-    expect(regionCaveat('Selangor')).toMatch(/indicative only/)
-  })
-})
-describe('featureRows', () => {
-  it('formats the model inputs, or nothing', () => {
-    expect(featureRows(null)).toEqual([])
-    const rows = featureRows({ r1d: 1.23, r3d: 4, r7d: 10, soil_7d: 0.4123, temp: 21.06, rh: 90 })
-    expect(rows[0]).toEqual({ label: 'Rain, 1 day', value: '1.2 mm' })
-    expect(rows[3]).toEqual({ label: 'Soil moisture, 7 days', value: '0.41 m³/m³' })
-    expect(rows.map(r => r.value).slice(4)).toEqual(['21.1 °C', '90.0 %'])
+    expect(rows[1].rainAhead).toBe(20)                       // the 4 days after today
+    expect(rows[4]).toMatchObject({ level: null, rainAhead: null })
   })
 })
 describe('gnssBars', () => {
@@ -50,20 +35,40 @@ describe('summaryCard', () => {
   })
 })
 
-describe('scoreMeter', () => {
-  it('places a score inside its third of the bar', () => {
-    expect(scoreMeter(0, 'LOW')!.position).toBe(0)
-    expect(scoreMeter(1, 'HIGH')!.position).toBe(100)
-    expect(scoreMeter(0.2243, 'MEDIUM')!.position).toBeCloseTo(33.3, 1)
-    expect(scoreMeter(0.4132, 'HIGH')!.position).toBeCloseTo(66.7, 1)
+const defs = ['A', 'B', 'C'].map(id => ({ id, name: `Site ${id}`, region: 'Selangor' as const }))
+
+describe('weatherNow', () => {
+  it('lists the High sites and counts Medium and missing ones', () => {
+    const w = weatherNow(defs, { A: risk('HIGH'), B: risk('MEDIUM') })!
+    expect(w.high.map(r => r.name)).toEqual(['Site A'])
+    expect([w.medium, w.missing]).toEqual([1, 1])
   })
-  it('says how close the score is to the next line', () => {
-    expect(scoreMeter(0.2276, 'MEDIUM')!.note).toBe('0.003 above the Medium line, 0.186 below the High line.')
-    expect(scoreMeter(0.1, 'LOW')!.note).toBe('0.124 below the Medium line.')
-    expect(scoreMeter(0.5, 'HIGH')!.note).toBe('0.087 above the High line.')
+  it('says nothing before any level has arrived, so no answer is never read as no High', () => {
+    expect(weatherNow(defs, {})).toBeNull()
   })
-  it('draws nothing without a score, or when the lines no longer match the model', () => {
-    expect(scoreMeter(null, 'LOW')).toBeNull()
-    expect(scoreMeter(0.3, 'LOW')).toBeNull()
+})
+
+describe('briefingDrift', () => {
+  const saved = { headline: '1 of 3 sites at High weather risk, 1 at Medium', watch: [{ name: 'Site A', level: 'HIGH' as const, rain24Next: 1 }], changes: null }
+  it('is silent while the saved briefing still matches', () => {
+    expect(briefingDrift(saved, defs, { A: risk('HIGH'), B: risk('MEDIUM'), C: risk('LOW') })).toBeNull()
+  })
+  it('gives the current counts when they differ', () => {
+    expect(briefingDrift(saved, defs, { A: risk('HIGH'), B: risk('HIGH'), C: risk('LOW') })).toBe('2 of 3 sites at High weather risk')
+  })
+  it('also differs when the counts match but a watched site changed level', () => {
+    expect(briefingDrift(saved, defs, { A: risk('MEDIUM'), B: risk('HIGH'), C: risk('LOW') })).toBe('1 of 3 sites at High weather risk, 1 at Medium')
+  })
+  it('cannot tell without live levels', () => {
+    expect(briefingDrift(saved, defs, {})).toBeNull()
+  })
+})
+
+describe('sourceLine', () => {
+  it('names the source and the Malaysia time the levels were checked', () => {
+    expect(sourceLine('2026-12-24T13:07:00Z')).toBe('ECMWF weather model data (via Open-Meteo), not a gauge. Checked 21:07 MYT.')
+  })
+  it('does not invent a time before there is an answer', () => {
+    expect(sourceLine(null)).toBe('ECMWF weather model data (via Open-Meteo), not a gauge.')
   })
 })

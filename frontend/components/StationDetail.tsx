@@ -7,6 +7,7 @@ import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, R
 import { stationDef } from '@/lib/stations'
 import { useStationRisk } from '@/lib/useStationRisk'
 import type { StationRiskLevel } from '@/lib/stationRisk'
+import { ESTIMATE_NOTE } from '@/lib/stationRisk'
 import { RAIN_24H_MM } from '@/lib/weatherRisk'
 import { C } from '@/lib/theme'
 import { useWeather } from '@/lib/useWeather'
@@ -14,6 +15,10 @@ import StationTerrain from './StationTerrain'
 import ThemeToggle from '@/components/ThemeToggle'
 import StationCompare from './StationCompare'
 import { RainByHour, SoilMoisture } from './StationWeatherDetail'
+import { dayRain, jpsCategory } from '@/lib/rainOutlook'
+import { modelName, reasonLine, reasonRows } from '@/lib/rainReason'
+import { pastDays } from '@/lib/pastDays'
+import type { WeekHistory } from '@/lib/weekHistory'
 import { RiskShape } from './RiskShape'
 import css from './StationDetail.module.css'
 
@@ -66,6 +71,16 @@ export default function StationDetail() {
   const { data: wx, error: wxError } = useWeather(station?.id ?? null)
   const [data, setData] = useState<StationData | null>(null)
   const [dataError, setDataError] = useState(false)
+  const [week, setWeek] = useState<WeekHistory | null>(null)
+  const [weekError, setWeekError] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/daily-report/week')
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+      .then(d => { if (!cancelled) setWeek(d) })
+      .catch(() => { if (!cancelled) setWeekError(true) })
+    return () => { cancelled = true }
+  }, [])
   const [range, setRange] = useState<14 | 30>(14)
   const [movementOpen, setMovementOpen] = useState(false)
   const [acknowledged, setAcknowledged] = useState<string | null>(null)
@@ -102,16 +117,6 @@ export default function StationDetail() {
   const byModel = risk?.basis === 'risk model'
   const noRisk = answered || riskError ? 'Weather risk unavailable' : 'Loading weather risk…'
 
-  const f = risk?.features
-  const reads: [string, string, string][] = f ? [
-    ['Rain, 1 day', f.r1d.toFixed(1), 'mm'],
-    ['Rain, 3 days', f.r3d.toFixed(1), 'mm'],
-    ['Rain, 7 days', f.r7d.toFixed(1), 'mm'],
-    ['Soil moisture, 7 days', f.soil_7d.toFixed(2), 'm³/m³'],
-    ['Temperature', f.temp.toFixed(1), '°C'],
-    ['Relative humidity', f.rh.toFixed(0), '%'],
-  ] : []
-
   const daily = data?.liveRain?.daily ?? []
   const forecast = risk?.next ?? []
   // The model labels days by calendar date. The backup rain rule uses 24-hour windows, counted here from today.
@@ -120,10 +125,14 @@ export default function StationDetail() {
   const past = todayDate ? daily.filter(d => d.date < todayDate).slice(-range)
     .map(d => ({ date: d.date, mm: d.rain as number | null, kind: 'past' as const, level: null as StationRiskLevel | null })) : []
   const ahead = !todayDate ? [] : forecast.length
-    ? forecast.map((d, k) => ({ date: addDays(todayDate, k), mm: d.rainDay, kind: k === 0 ? 'today' as const : 'next' as const, level: d.level }))
+    ? forecast.map((d, k) => ({ date: addDays(todayDate, k), mm: d.rainDay, kind: k === 0 ? 'today' as const : 'next' as const, level: d.level, est: !!d.estimate }))
     : daily.filter(d => d.date === todayDate).map(d => ({ date: d.date, mm: d.rain as number | null, kind: 'today' as const, level: null as StationRiskLevel | null }))
   const days = [...past, ...ahead]
   const rainMax = Math.max(1, ...days.map(d => d.mm ?? 0))
+
+  // Today's earlier hours are in `past`, the rest of today and the days ahead in `forecast`
+  const hourly = wx ? [...wx.past, ...wx.forecast] : []
+  const intensity = ahead.map(d => ({ ...d, ...dayRain(hourly, d.date) }))
 
   const movement = data?.last30 ?? []
   const latestRow = movement[movement.length - 1]
@@ -162,7 +171,7 @@ export default function StationDetail() {
       </header>
 
       {data?.simulationActive && (
-        <p className={css.notice} role="status">A simulation scenario is running for this station. It does not change the weather risk or the recorded ground movement shown here.</p>
+        <p className={css.notice} role="status">A simulation scenario is running for this station. The weather risk shown here is simulated; the recorded ground movement is not changed.</p>
       )}
 
       <main className={css.wrap}>
@@ -177,9 +186,10 @@ export default function StationDetail() {
               {!level
                 ? (answered || riskError ? 'No level can be shown. Do not read this as low risk.' : 'This can take a moment.')
                 : byModel
-                  ? 'Today, from the experimental weather model'
+                  ? modelName(risk!)
                   : `Today, from the backup rain rule because the model did not answer (${RAIN_24H_MM.medium} mm medium, ${RAIN_24H_MM.high} mm high in 24 hours)`}
             </p>
+            {risk?.rain && <p>{reasonLine(risk.rain)}</p>}
             <div className={css.support}>
               <strong>Ground movement: {support.title}</strong>
               <p>{support.text}</p>
@@ -198,6 +208,30 @@ export default function StationDetail() {
             )}
           </div>
           <StationTerrain stationId={station.id} label={station.name} detail={`${station.elevation} m${station.hazard ? `, slope ${station.hazard.slope}°` : ''}`} />
+        </section>
+
+        <section className={css.panel}>
+          <h2>WHAT THE MODEL READS</h2>
+          {risk?.rain ? (
+            <>
+              <p className={css.hint}>The level combines the chance of extreme rain in the next 24 hours with how much rain has already fallen. High needs a large chance, or extreme rain in the last 24 hours that is still going on; once that rain eases, the site goes to Medium. Flat sites stop at Medium. It is recomputed at 00:00, 03:00, 06:00 and so on. It rises at once, and falls only after two lower steps in a row.</p>
+              <div className={css.steps}>
+                {risk.rain.steps.map((s, i, all) => (
+                  <div key={s.t}>
+                    <span>{i === all.length - 1 ? `Now, ${s.t.slice(11)}` : s.t.slice(11)}</span>
+                    <span className={`${css.chip} ${s.level ? css[s.level] : css.NONE}`}>{s.level ? <><RiskShape level={s.level} />{WORD[s.level]}</> : 'No level'}</span>
+                  </div>
+                ))}
+              </div>
+              <table className={`${css.drivers} ${css.parts}`}>
+                <thead><tr><th>Part</th><th>Now</th><th>Based on</th></tr></thead>
+                <tbody>{reasonRows(risk.rain).map(r => <tr key={r.label}><th scope="row">{r.label}</th><td><b>{r.value}</b></td><td>{r.detail}</td></tr>)}</tbody>
+              </table>
+              <p className={css.hint}>Experimental. It learned from past extreme rain, not from landslides, so this is not the probability of a landslide. All rain is ECMWF model data, not a gauge. Soil wetness is not measured, and ground movement is not included.</p>
+            </>
+          ) : (
+            <p className={css.empty}>{risk ? 'Model inputs are not available while the backup rain rule is in use.' : noRisk}</p>
+          )}
         </section>
 
         <RainByHour wx={wx} error={wxError} />
@@ -231,17 +265,59 @@ export default function StationDetail() {
                   {past.length > 0 && <div className={css.noPast} style={{ gridColumn: `1 / ${past.length + 1}` }}><span>Past risk levels are not saved yet, so only rain is shown here.</span></div>}
                   {ahead.map((d, i) => (
                     <div key={`risk-${d.date}`} className={`${css.chip} ${d.level ? css[d.level] : css.NONE}`} style={{ gridColumn: past.length + i + 1 }}>
-                      {d.level ? <><RiskShape level={d.level} />{WORD[d.level]}</> : 'No level'}
+                      {d.level ? <><RiskShape level={d.level} />{'est' in d && d.est && <span>Est.</span>}{WORD[d.level]}</> : risk?.rain ? null : 'No level'}
                     </div>
                   ))}
                 </div>
               </div>
+              {forecast.some(d => d.estimate && d.level) && <p className={css.hint}>{ESTIMATE_NOTE}</p>}
               <div className={css.key}>
                 <span><i />Rain up to today</span>
                 <span><i className={css.keyNext} />Forecast rain</span>
                 {!forecast.length && <span>{noRisk}</span>}
                 {risk && !byModel && <span>Days ahead use 24-hour windows and the backup rain rule.</span>}
               </div>
+              {intensity.length > 0 && (
+                <>
+                  <table className={css.intensity}>
+                    <thead><tr><th>Day</th><th>Daily total</th><th>Heaviest hour</th><th>JPS rain class</th><th>Wettest 3 hours</th></tr></thead>
+                    <tbody>
+                      {intensity.map(d => (
+                        <tr key={d.date}>
+                          <th scope="row">{d.kind === 'today' ? 'Today' : shortDate(d.date)}</th>
+                          <td>{d.mm === null ? '—' : `${d.mm.toFixed(1)} mm`}</td>
+                          <td>{d.max1h ? <>{d.max1h.mm.toFixed(1)} mm/h{d.max1h.mm > 0 && <small>at {d.max1h.t.slice(11)}</small>}</> : '—'}</td>
+                          <td>{d.max1h ? jpsCategory(d.max1h.mm) ?? 'Below light' : '—'}</td>
+                          <td>{d.max3h ? <>{d.max3h.mm.toFixed(1)} mm{d.max3h.mm > 0 && <small>from {d.max3h.t.slice(11)}</small>}</> : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className={css.hint}>Calendar days (00:00 to 23:59, Malaysia time), not rolling 24 hours. ECMWF forecast (via Open-Meteo), not a gauge; today includes hours already past. Heaviest hour and wettest 3 hours are for information only: the risk model does not use them. JPS rain class (mm in one hour): Light 1-10, Moderate 11-30, Heavy 31-60, Very heavy above 60. It describes the rain only and is separate from the landslide risk level.</p>
+                </>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className={css.panel}>
+          <h2>PAST 7 DAYS</h2>
+          {!week ? <p className={css.empty}>{weekError ? 'The saved risk history is unavailable.' : 'Loading history…'}</p> : (
+            <>
+              <table className={css.intensity}>
+                <thead><tr><th>Day</th><th>Saved risk level</th><th>Rain</th><th>Soil moisture</th></tr></thead>
+                <tbody>
+                  {pastDays(week, id, daily, wx?.soil ?? [], week.dates[week.dates.length - 1]).map(d => (
+                    <tr key={d.date}>
+                      <th scope="row">{shortDate(d.date)}</th>
+                      <td>{d.level ? <><RiskShape level={d.level} /> {WORD[d.level]}</> : 'No report'}</td>
+                      <td>{d.rain === null ? '—' : `${d.rain.toFixed(1)} mm`}</td>
+                      <td>{d.soil === null ? '—' : `${d.soil.toFixed(2)} m³/m³`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className={css.hint}>Level: from the last report saved that day; “No report” is not Low risk. Rain (daily total) and soil moisture (0-7 cm, daily mean) are today’s ECMWF estimate of those days, not gauge readings.</p>
             </>
           )}
         </section>
@@ -250,20 +326,6 @@ export default function StationDetail() {
           <SoilMoisture wx={wx} error={wxError} />
           <StationCompare currentId={station.id} riskMap={riskMap} />
         </div>
-
-        <section className={css.panel}>
-          <h2>WHAT THE MODEL READS</h2>
-          {reads.length ? (
-            <>
-              <p className={css.hint}>Rain and soil use the higher of today and yesterday, so they can differ from today’s rain. Temperature and humidity average the two days. These are inputs, not a ranking of causes.</p>
-              <dl className={css.reads}>
-                {reads.map(([k, v, u]) => <div key={k}><dt>{k}</dt><dd>{v}<small>{u}</small></dd></div>)}
-              </dl>
-            </>
-          ) : (
-            <p className={css.empty}>{risk ? 'Model inputs are not available while the backup rain rule is in use.' : noRisk}</p>
-          )}
-        </section>
 
         <section className={css.panel}>
           <details className={css.fold} onToggle={e => setMovementOpen(e.currentTarget.open)}>
@@ -318,9 +380,9 @@ export default function StationDetail() {
             <div><dt>Geology</dt><dd>{station.hazard ? `${station.hazard.geology}` : 'Not surveyed'}</dd></div>
             <div><dt>River</dt><dd>{station.hazard ? `${station.hazard.river}` : 'Not surveyed'}</dd></div>
             <div><dt>Road</dt><dd>{station.hazard ? `${station.hazard.road}` : 'Not surveyed'}</dd></div>
-            <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Experimental model' : 'Backup rain rule'}</dd></div>
+            <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Rain risk model (experimental), every 3 hours' : 'Backup rain rule'}</dd></div>
           </dl>
-          <p className={css.hint}>{station.hazard ? 'Slope attributes still need a verified source.' : 'Slope, geology, river and road have not been surveyed for this site yet.'} Weather is Open-Meteo model data, not gauge readings.</p>
+          <p className={css.hint}>{station.hazard ? 'Slope attributes still need a verified source.' : 'Slope, geology, river and road have not been surveyed for this site yet.'} Weather is ECMWF model data (via Open-Meteo), not gauge readings.</p>
         </footer>
       </main>
     </div>

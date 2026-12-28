@@ -28,15 +28,16 @@ export interface StationDef {
 }
 
 export const STATION_LIST: StationDef[] = [
-  { id: 'BAKO', region: 'Cameron Highlands', name: 'Ringlet',            place: 'Ringlet',            location: 'Ringlet, Cameron Highlands',
+  { id: 'RNGT', region: 'Cameron Highlands', name: 'Ringlet',            place: 'Ringlet',            location: 'Ringlet, Cameron Highlands',
     lat: 4.41796, lon: 101.38679, elevation: 1129, hazard: { slope: 28, ndvi: 0.62, geology: 'Granite',     road: 'Present', river: 'Nearby 200m' } },
-  { id: 'CUSV', region: 'Cameron Highlands', name: 'Tanah Rata',         place: 'Tanah Rata',         location: 'Tanah Rata, Cameron Highlands',
+  { id: 'TNRT', region: 'Cameron Highlands', name: 'Tanah Rata',         place: 'Tanah Rata',         location: 'Tanah Rata, Cameron Highlands',
     lat: 4.46627, lon: 101.38606, elevation: 1426, hazard: { slope: 22, ndvi: 0.71, geology: 'Sedimentary', road: 'Present', river: 'None' } },
-  { id: 'MYVA', region: 'Cameron Highlands', name: 'Brinchang',          place: 'Brinchang',          location: 'Brinchang, Cameron Highlands',
-    lat: 4.4927,  lon: 101.3842, elevation: 1537,  hazard: { slope: 35, ndvi: 0.58, geology: 'Granite',     road: 'Present', river: 'Nearby 350m' } },
-  { id: 'SAMP', region: 'Cameron Highlands', name: 'Hulu Kinta',         place: 'Hulu Kinta',         location: 'Hulu Kinta, Cameron Highlands',
+  { id: 'BRCH', region: 'Cameron Highlands', name: 'Brinchang',          place: 'Brinchang',          location: 'Brinchang, Cameron Highlands',
+    // Brinchang town centre. Slope is read from the 90 m elevation model at this point; slopes within 300 m reach about 21°.
+    lat: 4.49121, lon: 101.38859, elevation: 1499, hazard: { slope: 4,  ndvi: 0.58, geology: 'Granite',     road: 'Present', river: 'Nearby 350m' } },
+  { id: 'HKNT', region: 'Cameron Highlands', name: 'Hulu Kinta',         place: 'Hulu Kinta',         location: 'Hulu Kinta, Cameron Highlands',
     lat: 4.58783, lon: 101.345, elevation: 1298,   hazard: { slope: 42, ndvi: 0.49, geology: 'Ultramafic',  road: 'None',    river: 'Nearby 500m' } },
-  { id: 'RTTR', region: 'Cameron Highlands', name: 'Ringlet–Tanah Rata', place: 'Ringlet–Tanah Rata', location: 'Ringlet–Tanah Rata, Cameron Highlands',
+  { id: 'RLTR', region: 'Cameron Highlands', name: 'Ringlet–Tanah Rata', place: 'Ringlet–Tanah Rata', location: 'Ringlet–Tanah Rata, Cameron Highlands',
     lat: 4.44472, lon: 101.38264, elevation: 1133, hazard: { slope: 28, ndvi: 0.62, geology: 'Granite',     road: 'Present', river: 'Nearby 200m' } },
   { id: 'FT01',  region: 'Selangor', name: 'FT 1 Jalan Templer - Rawang',          place: 'Rawang',         location: 'Rawang, Selangor',
     lat: 3.3188176,         lon: 101.5980723,       elevation: 188 },
@@ -50,12 +51,10 @@ export const STATION_LIST: StationDef[] = [
     lat: 3.5685383,         lon: 101.6969066,       elevation: 148 },
   { id: 'FT68',  region: 'Selangor', name: 'FT 68 Jalan Gombak - Bentong',         place: 'Bentong',        location: 'Bentong, Selangor',
     lat: 3.3388821,         lon: 101.7728524,       elevation: 521 },
-  // Pahang: added to follow the 18 Dec 2026 continuous-rain warning (Kuantan, Pekan, Rompin). Coordinates are
-  // approximate town points, not surveyed sites. Sungai Lembing is the hilly one; the other two are lowland.
+  // Pahang: added to follow the 18 Dec 2026 continuous-rain warning. Coordinates are
+  // approximate town points, not surveyed sites. Sungai Lembing is hilly; Kuala Rompin is lowland.
   { id: 'SLEM',  region: 'Pahang', name: 'Sungai Lembing', place: 'Sungai Lembing', location: 'Sungai Lembing, Kuantan, Pahang',
     lat: 3.917,             lon: 103.033,           elevation: 32, approxCoords: true },
-  { id: 'PEKN',  region: 'Pahang', name: 'Pekan',          place: 'Pekan',          location: 'Pekan, Pahang',
-    lat: 3.484,             lon: 103.400,           elevation: 7,  approxCoords: true },
   { id: 'ROMP',  region: 'Pahang', name: 'Kuala Rompin',   place: 'Kuala Rompin',   location: 'Kuala Rompin, Pahang',
     lat: 2.81,              lon: 103.48,            elevation: 5,  approxCoords: true },
 ]
@@ -64,6 +63,14 @@ export const STATION_IDS: string[] = STATION_LIST.map(s => s.id)
 
 export const STATION_COORDS: Record<string, { lat: number; lon: number; name: string; location: string }> =
   Object.fromEntries(STATION_LIST.map(s => [s.id, { lat: s.lat, lon: s.lon, name: s.name, location: s.location }]))
+
+// Codes used before 24 Dec 2026. Reports saved before then still carry them.
+const OLD_IDS: Record<string, string> = { BAKO: 'RNGT', CUSV: 'TNRT', MYVA: 'BRCH', SAMP: 'HKNT', RTTR: 'RLTR' }
+export const currentStationId = (id: string): string => OLD_IDS[id] ?? id
+
+/** A saved report as read from storage, with any old station code replaced by the current one. */
+export const withCurrentIds = <T extends { sites?: { id: string }[] }>(r: T): T =>
+  r.sites ? { ...r, sites: r.sites.map(s => ({ ...s, id: currentStationId(s.id) })) } : r
 
 export function stationDef(id: string): StationDef | undefined {
   return STATION_LIST.find(s => s.id === id)

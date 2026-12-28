@@ -13,7 +13,7 @@ const fakeWeather = (def: StationDef): WeatherPayload => ({
   days: [0, 1, 2, 3, 4].map(k => ({ label: `d${k}`, lead: `+${(k + 1) * 24}h`, rain24: 5, risk: 'LOW' as const })),
   weatherRisk: 'LOW', missingHours: 0,
 })
-const fakeRisk: StationRisk = { level: 'LOW', score: 0.1, rainDay: 1, basis: 'risk model', next: [], features: null }
+const fakeRisk: StationRisk = { level: 'LOW', rainDay: 1, basis: 'risk model', next: [] }
 
 const deps = (over: Partial<CollectDeps> = {}): CollectDeps => ({
   weather: async def => fakeWeather(def),
@@ -26,18 +26,18 @@ beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('collectDailyReport', () => {
-  it('reports all 14 sites: 5 Cameron Highlands, 6 Selangor and 3 Pahang', async () => {
+  it('reports all 13 sites: 5 Cameron Highlands, 6 Selangor and 2 Pahang', async () => {
     const r = await collectDailyReport(NOW, deps())
-    expect(r.counts.total).toBe(14)
-    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6, Pahang: 3 })
-    expect(r.counts.weatherOk).toBe(14)
+    expect(r.counts.total).toBe(13)
+    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6, Pahang: 2 })
+    expect(r.counts.weatherOk).toBe(13)
   })
 
-  it('keeps the other thirteen sites when one weather fetch fails', async () => {
+  it('keeps the other twelve sites when one weather fetch fails', async () => {
     const r = await collectDailyReport(NOW, deps({
       weather: async def => { if (def.id === 'FT29') throw new Error('timeout'); return fakeWeather(def) },
     }))
-    expect(r.counts.total).toBe(14)
+    expect(r.counts.total).toBe(13)
     expect(r.sites.find(s => s.id === 'FT29')!.weather.feed).toBe('OFFLINE')
     expect(r.sites.filter(s => s.id !== 'FT29').every(s => s.weather.feed === 'OK')).toBe(true)
   })
@@ -49,16 +49,16 @@ describe('collectDailyReport', () => {
 
   it('treats a failed or empty GNSS lookup as awaiting', async () => {
     const r = await collectDailyReport(NOW, deps({
-      gnssLast: async def => { if (def.id === 'BAKO') throw new Error('read failed'); return { at: null, anomaly: false } },
+      gnssLast: async def => { if (def.id === 'RNGT') throw new Error('read failed'); return { at: null, anomaly: false } },
     }))
     expect(r.sites.every(s => s.gnss.feed === 'AWAITING')).toBe(true)
   })
 
   it('passes a recent GNSS reading and its anomaly flag through', async () => {
     const r = await collectDailyReport(NOW, deps({
-      gnssLast: async def => def.id === 'CUSV' ? { at: '2026-12-17', anomaly: true } : { at: null, anomaly: false },
+      gnssLast: async def => def.id === 'TNRT' ? { at: '2026-12-17', anomaly: true } : { at: null, anomaly: false },
     }))
-    const cusv = r.sites.find(s => s.id === 'CUSV')!
+    const cusv = r.sites.find(s => s.id === 'TNRT')!
     expect(cusv.gnss.feed).toBe('OK')
     expect(cusv.alerts.join(' ')).toMatch(/GNSS anomaly/)
   })

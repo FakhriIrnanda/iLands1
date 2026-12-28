@@ -6,7 +6,8 @@ import { coverage, makeSampler, type GridSet } from '@/lib/wxField'
 
 // Wind particles drawn on a canvas inside the map. Same look as the standalone world map: thin trails
 // that fade out, coloured by speed. Speeds here are local (Cameron winds are mostly 0-6 m/s).
-const BASE_PX_PER_MS = 0.175     // screen pixels per frame per (m/s) at 1x
+const BASE_PX_PER_MS = 0.17    // screen pixels per drawn frame per (m/s) at 1x
+const FRAME_MS = 30              // draw about 30 times a second, so the speed is the same on 60 Hz and 120 Hz screens
 const MAX_AGE = 90              // frames
 const FADE = 0.955              // lower = shorter trails
 export const WIND_COLOURS: [number, string][] = [
@@ -37,7 +38,7 @@ export default function WindParticles({ set, hour, speed, enabled }: { set: Grid
     pane.appendChild(canvas)
     const ctx = canvas.getContext('2d')!
 
-    let W = 0, H = 0, parts: P[] = [], moving = false, raf = 0, cleared = false
+    let W = 0, H = 0, parts: P[] = [], moving = false, raf = 0, last = 0, cleared = false
     let rect = { x0: 0, y0: 0, x1: 0, y1: 0 }          // visible part of the data area, in screen px
 
     const place = () => { L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0])) }
@@ -66,8 +67,10 @@ export default function WindParticles({ set, hour, speed, enabled }: { set: Grid
     }
     const bucket = (v: number) => { let k = 0; for (let i = 0; i < WIND_COLOURS.length; i++) if (v >= WIND_COLOURS[i][0]) k = i; return k }
 
-    const step = () => {
+    const step = (now: number) => {
       raf = requestAnimationFrame(step)
+      if (now - last < FRAME_MS) return
+      last = now
       const { enabled: on, speed: mult, set: cur } = live.current, F = wind.current
       if (!on) {                                        // switched off: wipe the trails, draw nothing
         if (!cleared) { ctx.clearRect(0, 0, W, H); cleared = true }

@@ -85,8 +85,8 @@ const plannedGnss = (id: string): StationConfig => ({
 
 export const STATIONS: StationConfig[] = [
   {
-    id          : 'BAKO',
-    ...stationBase('BAKO'),
+    id          : 'RNGT',
+    ...stationBase('RNGT'),
     established : '2023-01-15',
     thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
     sensors     : { gnss: true, aws: true, tilt: false, soilMoisture: false, crackmeter: false },
@@ -94,8 +94,8 @@ export const STATIONS: StationConfig[] = [
     connection  : { protocol: 'http', pollInterval: 300 },   // 5 min
   },
   {
-    id          : 'CUSV',
-    ...stationBase('CUSV'),
+    id          : 'TNRT',
+    ...stationBase('TNRT'),
     established : '2023-01-15',
     thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
     sensors     : { gnss: true, aws: true, tilt: false, soilMoisture: true, crackmeter: false },
@@ -103,8 +103,8 @@ export const STATIONS: StationConfig[] = [
     connection  : { protocol: 'http', pollInterval: 300 },
   },
   {
-    id          : 'MYVA',
-    ...stationBase('MYVA'),
+    id          : 'BRCH',
+    ...stationBase('BRCH'),
     established : '2023-02-01',
     thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
     sensors     : { gnss: true, aws: false, tilt: true, soilMoisture: false, crackmeter: false },
@@ -112,8 +112,8 @@ export const STATIONS: StationConfig[] = [
     connection  : { protocol: 'http', pollInterval: 300 },
   },
   {
-    id          : 'SAMP',
-    ...stationBase('SAMP'),
+    id          : 'HKNT',
+    ...stationBase('HKNT'),
     established : '2023-03-01',
     thresholds  : { medium: 3, high: 6, vertMedium: 15, vertHigh: 30, zScore: 3.0 },
     sensors     : { gnss: true, aws: false, tilt: false, soilMoisture: false, crackmeter: true },
@@ -121,8 +121,8 @@ export const STATIONS: StationConfig[] = [
     connection  : { protocol: 'http', pollInterval: 300 },
   },
   {
-    id          : 'RTTR',
-    ...stationBase('RTTR'),
+    id          : 'RLTR',
+    ...stationBase('RLTR'),
     established : '2026-11-24',
     thresholds  : { medium: 2, high: 5, vertMedium: 10, vertHigh: 25, zScore: 2.5 },
     sensors     : { gnss: true, aws: false, tilt: false, soilMoisture: false, crackmeter: false },
@@ -132,7 +132,7 @@ export const STATIONS: StationConfig[] = [
   // Selangor (planned)
   ...['FT01', 'FT29', 'FT31', 'FT55A', 'FT55B', 'FT68'].map(plannedGnss),
   // Pahang (planned, added for the Dec 2026 rain warning)
-  ...['SLEM', 'PEKN', 'ROMP'].map(plannedGnss),
+  ...['SLEM', 'ROMP'].map(plannedGnss),
 ]
 
 // Quick lookup by ID

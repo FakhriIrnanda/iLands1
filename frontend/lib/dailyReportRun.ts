@@ -5,6 +5,7 @@ import type { ReportStore } from './reportStore'
 import { SUMMARY_BUDGET_MS, writeSummary, type SummaryResult } from './aiSummary'
 import { groqChat } from './aiSummaryServer'
 import { buildBriefing, yesterdayOf } from './briefing'
+import { addReasons } from './changeReason'
 import { defaultStore, StorageNotConfiguredError } from './reportStoreDefault'
 
 // Server only. The handler behind /api/daily-report/run, which Vercel Cron (GET) or any scheduler (GET or POST) calls.
@@ -66,7 +67,8 @@ export async function handleRun(req: Request, deps: RunDeps = defaultDeps()): Pr
     const store = deps.store()
     const started = deps.now()
     const report = await deps.collect()
-    report.briefing = buildBriefing(report, await yesterdayReport(store, report.date))
+    const previous = await yesterdayReport(store, report.date)
+    report.briefing = addReasons(buildBriefing(report, previous), report)
     report.summary = await summaryFor(report, started, deps)
     const meta = await store.put(report)
     return Response.json({ ok: true, id: meta.id, date: meta.date })

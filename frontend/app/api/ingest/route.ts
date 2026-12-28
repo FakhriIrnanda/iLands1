@@ -13,7 +13,7 @@
  * ── Request body (JSON) ─────────────────────────────────────────────────────
  * Single reading:
  *   {
- *     "station_id" : "BAKO",
+ *     "station_id" : "RNGT",
  *     "timestamp"  : "2025-05-06T10:00:00Z",
  *     "east_mm"    : 12.4,
  *     "north_mm"   : -3.1,

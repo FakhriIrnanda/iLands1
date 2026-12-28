@@ -120,7 +120,7 @@ export default function SimPanel() {
     await fetch('/api/simulate', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ stationId:'BAKO', action:'reset_all' }),
+      body: JSON.stringify({ stationId:'RNGT', action:'reset_all' }),
     })
     await pollData()
     setLoading(false)
@@ -149,7 +149,7 @@ export default function SimPanel() {
             <Activity size={14} color={C.accent}/>
             <div>
               <div style={{ fontSize:12, fontWeight:700, color:C.textPrimary, letterSpacing:'0.05em' }}>SCENARIO SIMULATOR</div>
-              <div style={{ fontSize:9, color:C.textSecondary }}>Inject realistic risk conditions for demo · Parameters based on JKR standards</div>
+              <div style={{ fontSize:9, color:C.textSecondary }}>Made-up risk conditions, for demonstration only</div>
             </div>
           </div>
         </div>
@@ -171,7 +171,7 @@ export default function SimPanel() {
           <Panel style={{ marginBottom:12, borderLeft:`3px solid ${C.accent}` }}>
             <PanelHeader label="HOW THE SIMULATOR WORKS"/>
             <div style={{ fontSize:11, color:C.textSecondary, lineHeight:1.8 }}>
-              Each scenario injects <strong style={{ color:C.textPrimary }}>realistic geodetic parameters</strong> based on real Cameron Highlands slope data. The injected values override the CSV data for the selected station, propagating through all dashboard modules in real time.
+              Each scenario injects <strong style={{ color:C.textPrimary }}>made-up movement and rainfall numbers</strong>. The injected values override the CSV data for the selected station, propagating through all dashboard modules in real time.
             </div>
             <div style={{ marginTop:10, display:'flex', flexDirection:'column', gap:4 }}>
               {[
@@ -191,7 +191,7 @@ export default function SimPanel() {
         {/* Demo warning */}
         <div style={{ background:'color-mix(in srgb, var(--c-watch) 8%, transparent)', border:`1px solid ${fade(C.watch,'44')}`, padding:'10px 14px', marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ fontSize:10, color:C.watch, fontFamily:"'IBM Plex Mono',monospace", fontWeight:700 }}>⚠ DEMO MODE</span>
-          <span style={{ fontSize:10, color:C.textSecondary }}>Parameters are synthetic but calibrated to real JKR Malaysia geotechnical standards</span>
+          <span style={{ fontSize:10, color:C.textSecondary }}>The numbers are made up to show how the screens react. They are not measurements or an official standard.</span>
         </div>
 
         {/* Scenario reference */}
@@ -295,7 +295,7 @@ export default function SimPanel() {
           <button onClick={()=>router.push('/ai-summary')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
             <Brain size={11}/> AI SUMMARY →
           </button>
-          <button onClick={()=>router.push('/station/BAKO')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
+          <button onClick={()=>router.push('/station/RNGT')} style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>
             <Satellite size={11}/> SITE DETAIL →
           </button>
           <button onClick={()=>router.push('/')} style={{ gridColumn:'1 / -1', display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:C.surfaceElevated, color:C.accent, border:`1px solid ${C.border}`, padding:'10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.08em', fontFamily:"'IBM Plex Mono',monospace" }}>

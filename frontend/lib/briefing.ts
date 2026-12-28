@@ -6,13 +6,20 @@ import type { WxRisk } from './weatherRisk'
 export interface Briefing {
   headline: string
   watch: { name: string; level: WxRisk; rain24Next: number | null }[]
-  changes: { name: string; from: WxRisk; to: WxRisk }[] | null      // null = no report from yesterday to compare
+  changes: { name: string; from: WxRisk; to: WxRisk; why?: string }[] | null      // null = no report from yesterday to compare
 }
 
 const RANK = { HIGH: 3, MEDIUM: 2, LOW: 1 } as const
 
 export function yesterdayOf(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
+}
+
+export function riskHeadline(levels: (WxRisk | null)[]): string {
+  const n = (l: WxRisk | null) => levels.filter(x => x === l).length
+  const medium = n('MEDIUM'), none = n(null)
+  return `${n('HIGH')} of ${levels.length} sites at High weather risk`
+    + (medium ? `, ${medium} at Medium` : '') + (none ? `, ${none} without a level` : '')
 }
 
 export function buildBriefing(today: DailyReport, yesterday: DailyReport | null): Briefing {
@@ -25,9 +32,5 @@ export function buildBriefing(today: DailyReport, yesterday: DailyReport | null)
     const to = s.weather.level
     return from && to && from !== to ? [{ name: s.name, from, to }] : []
   })
-  const n = (l: WxRisk | null) => today.sites.filter(s => s.weather.level === l).length
-  const medium = n('MEDIUM'), none = n(null)
-  const headline = `${n('HIGH')} of ${today.sites.length} sites at High weather risk`
-    + (medium ? `, ${medium} at Medium` : '') + (none ? `, ${none} without a level` : '')
-  return { headline, watch, changes }
+  return { headline: riskHeadline(today.sites.map(s => s.weather.level)), watch, changes }
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { WeatherPayload, WxDay, WxHour } from './weatherTypes'
 import type { StationRisk } from './stationRisk'
+import { fakeRisk } from './riskSimFake'
 import {
   buildDailyReport, classifyGnssFeed, classifyWeatherFeed, countGapHours, klDate,
   type SiteInput,
@@ -21,7 +22,7 @@ const wx = (over: Partial<WeatherPayload> = {}): WeatherPayload => ({
   soil: [], days: days(), weatherRisk: 'LOW', missingHours: 0, ...over,
 })
 const risk = (level: StationRisk['level'] = 'LOW'): StationRisk =>
-  ({ level, score: 0.1, rainDay: 1, basis: 'risk model', next: [], features: null })
+  ({ level, rainDay: 1, basis: 'risk model', next: [] })
 const site = (id: string, region: 'Cameron Highlands' | 'Selangor', over: Partial<SiteInput> = {}): SiteInput => ({
   def: { id, name: `Site ${id}`, region }, weather: wx(), risk: risk(), gnssLastAt: null, gnssAnomaly: false, ...over,
 })
@@ -30,6 +31,16 @@ describe('klDate', () => {
   it('uses the Kuala Lumpur date, not the server date', () => {
     expect(klDate(new Date('2026-12-17T17:30:00Z'))).toBe('2026-12-18')
     expect(klDate(new Date('2026-12-17T15:59:00Z'))).toBe('2026-12-17')
+  })
+})
+
+describe('days ahead', () => {
+  it('shows rain without a level or an alert when the risk model made the level', () => {
+    const sim = fakeRisk('LOW', null)
+    const s = buildDailyReport([site('A', 'Selangor', { risk: sim, weather: wx({ days: days([60, 6, 7], ['HIGH', 'LOW', 'LOW']) }) })], NOW).sites[0]
+    expect(s.weather.forecast[0]).toEqual({ lead: '+24h', rainMm: 60, level: null })
+    expect(s.alerts.join()).not.toContain('+24h')
+    expect(s.weather.reason).toContain('chance of extreme rain')
   })
 })
 
@@ -59,7 +70,7 @@ describe('countGapHours', () => {
 
 describe('buildDailyReport', () => {
   const eleven = [
-    ...['BAKO', 'CUSV', 'MYVA', 'SAMP', 'RTTR'].map(id => site(id, 'Cameron Highlands', { gnssLastAt: '2026-12-08' })),
+    ...['RNGT', 'TNRT', 'BRCH', 'HKNT', 'RLTR'].map(id => site(id, 'Cameron Highlands', { gnssLastAt: '2026-12-08' })),
     ...['FT01', 'FT29', 'FT31', 'FT55A', 'FT55B', 'FT68'].map(id => site(id, 'Selangor')),
   ]
 

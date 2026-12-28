@@ -1,10 +1,10 @@
-import { fetchOpenMeteo } from './openMeteo'
+import { fetchOpenMeteo, SOURCE } from './openMeteo'
 import { diskGet, diskSet } from './diskCache'
 import { GRID_HOURS, GRID_NOW_IDX, type VarKey, type WeatherGrid } from './weatherTypes'
 
 // Server-side only. One Open-Meteo request for a 6×9 grid (~15 km spacing) around Cameron
 // Highlands, wide enough to cover a full-width map; cached in memory for 1 h so every
-// browser shares a single upstream call. The model behind Open-Meteo is ~10–25 km, so a
+// browser shares a single upstream call. The model (ECMWF IFS) is ~9 km, so a much
 // finer grid would not add detail.
 // 13 x 13 points, 0.15° (~16 km) apart, centred on Cameron Highlands (4.5°N, 101.4°E). Wide enough that the map can fade
 // this grid smoothly into the coarse regional one, in a circle, rather than ending in a visible box.
@@ -23,7 +23,7 @@ async function fetchGrid(): Promise<WeatherGrid> {
     `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p => p.lat).join(',')}` +
     `&longitude=${pts.map(p => p.lon).join(',')}` +
     `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover,visibility` +
-    `&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur&past_days=1&forecast_days=7`
+    `&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur&past_days=1&forecast_days=7${SOURCE}`
 
   const j = await fetchOpenMeteo(url, 60000)
   const locs: any[] = Array.isArray(j) ? j : [j]
@@ -61,11 +61,11 @@ async function fetchGrid(): Promise<WeatherGrid> {
 }
 
 export async function getWeatherGrid(): Promise<WeatherGrid> {
-  if (!cache) cache = diskGet<WeatherGrid>('grid')      // survives a server reload
+  if (!cache) cache = diskGet<WeatherGrid>('grid-ecmwf')      // survives a server reload
   if (cache && Date.now() - cache.at < TTL_MS) return cache.data
   if (!inflight) {
     inflight = fetchGrid()
-      .then(data => { cache = { at: Date.now(), data }; diskSet('grid', cache.at, data); return data })
+      .then(data => { cache = { at: Date.now(), data }; diskSet('grid-ecmwf', cache.at, data); return data })
       .catch(err => {
         // Serve the last good grid (its fetchedAt shows its age) rather than failing outright
         if (cache) return cache.data

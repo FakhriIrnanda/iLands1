@@ -1,10 +1,9 @@
 // MADE-UP ground movement data, only to preview how a live deformation feed would look. It is not a measurement,
-// it never changes the weather risk, and it is off in deployed builds unless NEXT_PUBLIC_DEMO_MOVEMENT=1.
+// it never changes the weather risk, and it is off unless NEXT_PUBLIC_DEMO_MOVEMENT=1.
 // Remove this file (and its use in the dashboard) once a real feed is connected.
-export const DEMO_MOVEMENT_ENABLED = typeof process !== 'undefined' &&
-  (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO_MOVEMENT === '1')
+export const DEMO_MOVEMENT_ENABLED = process.env.NEXT_PUBLIC_DEMO_MOVEMENT === '1'
 
-export const DEMO_FLAGGED_STATION = 'MYVA'          // this one station gets a pretend rise so the flag can be seen
+export const DEMO_FLAGGED_STATION = 'BRCH'          // this one station gets a pretend rise so the flag can be seen
 export const DEMO_POINTS = 96                        // 24 hours of 15 minute samples
 const STEP_MS = 15 * 60000
 const GAP_POINTS = 24                                // "interrupted": the last 6 hours never arrived

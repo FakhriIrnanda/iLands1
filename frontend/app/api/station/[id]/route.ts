@@ -19,7 +19,7 @@ async function liveRain(id: string) {
       today: daily[daily.length - 1]?.rain ?? 0,
       total7d: Math.round(last7.reduce((a, b) => a + b, 0) * 10) / 10,
       peak7d: Math.max(0, ...last7),
-      source: 'Open-Meteo (live)',
+      source: 'ECMWF via Open-Meteo (live)',
       fetchedAt,
     }
   } catch (e) {

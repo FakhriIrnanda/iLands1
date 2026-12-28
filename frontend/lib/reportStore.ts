@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { DailyReport } from './dailyReport'
+import { withCurrentIds } from './stations'
 import { isSnapshotId, metaOf, newestFirst, snapshotId, type SnapshotMeta } from './snapshotId'
 
 // Where daily report snapshots live. The id helpers are in ./snapshotId (browser-safe) and re-exported here.
@@ -29,7 +30,7 @@ export function fileStore(dir: string): ReportStore {
     },
     async get(id) {
       if (!isSnapshotId(id)) return null
-      try { return JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as DailyReport } catch { return null }
+      try { return withCurrentIds(JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as DailyReport) } catch { return null }
     },
   }
 }

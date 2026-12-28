@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { STATION_LIST } from '@/lib/stations'
-import { highDays, sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
-import type { StationRisk } from '@/lib/stationRisk'
+import { sortByRisk, LEVEL_WORD } from '@/lib/reportSummary'
+import { rainAhead, type StationRisk } from '@/lib/stationRisk'
 import type { StationRain } from '@/lib/stationCompare'
 import { RiskShape } from './RiskShape'
 import css from './StationDetail.module.css'
@@ -23,7 +23,7 @@ export default function StationCompare({ currentId, riskMap }: { currentId: stri
     return () => { cancelled = true; clearInterval(timer) }
   }, [])
 
-  // Same order as the report: today's level, then days at High
+  // Same order as the report: today's level, then forecast rain
   const rows = sortByRisk(STATION_LIST.map(s => ({
     id: s.id, name: s.name, risk: riskMap[s.id] ?? null, rain: null,
     movement: { start: '', end: '', avgHVel: 0, prevAvgHVel: null, anomalyDays: 0 },
@@ -36,15 +36,15 @@ export default function StationCompare({ currentId, riskMap }: { currentId: stri
       <div className={css.scroll}>
         <table className={`${css.table} ${css.compare}`}>
           <thead>
-            <tr><th>Station</th><th>Today</th><th className={css.num}>High days of 5</th><th className={css.num}>Rain next 24 h, mm</th><th className={css.num}>Last 7 days, mm</th></tr>
+            <tr><th>Station</th><th>Today</th><th className={css.num}>Rain next 24 h, mm</th><th className={css.num}>Next 4 days, mm</th><th className={css.num}>Last 7 days, mm</th></tr>
           </thead>
           <tbody>
             {rows.map(s => (
               <tr key={s.id} className={s.id === currentId ? css.here : undefined} aria-current={s.id === currentId ? 'true' : undefined}>
                 <td><Link href={`/station/${s.id}`}>{s.name}</Link></td>
                 <td>{s.risk ? <span className={`${css.tag} ${css[s.risk.level]}`}><RiskShape level={s.risk.level} />{LEVEL_WORD[s.risk.level]}</span> : 'No level'}</td>
-                <td className={css.num}>{s.risk ? highDays(s) : '—'}</td>
                 <td className={css.num}>{mm(rain?.[s.id]?.next24)}</td>
+                <td className={css.num}>{mm(rainAhead(s.risk))}</td>
                 <td className={css.num}>{mm(rain?.[s.id]?.last7)}</td>
               </tr>
             ))}
@@ -52,7 +52,7 @@ export default function StationCompare({ currentId, riskMap }: { currentId: stri
         </table>
       </div>
       <p className={css.hint}>
-        Sorted by today’s level, then days at High. This station is highlighted. Next 24 hours is forecast rain; last 7 days are complete days.
+        Sorted by today’s level, then rain in the next 4 days. This station is highlighted. Next 24 hours and next 4 days (from tomorrow) are forecast rain; last 7 days are complete days.
         {error ? ' Rain figures could not be loaded.' : !rain ? ' Loading rain figures…' : ''}
       </p>
     </section>

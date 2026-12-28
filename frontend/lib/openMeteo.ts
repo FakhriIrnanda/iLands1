@@ -1,7 +1,7 @@
 // Server-side only. The one place that talks to Open-Meteo.
 //
 //  * getStationForecast(lat, lon): hourly weather + soil moisture for a point (8 past days + 7 forecast days).
-//    Used by BOTH the weather panels (lib/weather.ts) and the risk model (lib/weatherRf.ts), so one station
+//    Used by BOTH the weather panels (lib/weather.ts) and the backup rain rule, so one station
 //    costs one upstream request and the two always show the same numbers.
 //  * fetchOpenMeteo(url): GET with retries, because the connection to Open-Meteo sometimes times out.
 //
@@ -11,6 +11,9 @@
 import { diskGet, diskSet } from './diskCache'
 
 const TTL_MS = 30 * 60 * 1000
+
+/** The weather model behind every live number: ECMWF IFS 9 km, the one the risk level is based on. Open-Meteo only delivers it. */
+export const SOURCE = '&models=ecmwf_ifs'
 
 /** Memory first, then the file cache (which survives a server reload); a file hit is copied into memory. */
 function warm<T>(mem: Map<string, { at: number; data: T }>, key: string, diskKey: string): { at: number; data: T } | undefined {
@@ -50,7 +53,7 @@ const cache = new Map<string, { at: number; data: any }>()
 const inflight = new Map<string, Promise<any>>()
 
 export async function getStationForecast(lat: number, lon: number): Promise<any> {
-  const key = `${lat},${lon}`
+  const key = `${lat},${lon}${SOURCE}`
   const hit = warm(cache, key, `forecast:${key}`)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data
 
@@ -59,7 +62,7 @@ export async function getStationForecast(lat: number, lon: number): Promise<any>
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       `&hourly=${HOURLY}&wind_speed_unit=ms&timezone=Asia%2FKuala_Lumpur` +
-      `&past_days=8&forecast_days=7`
+      `&past_days=8&forecast_days=7${SOURCE}`
     p = fetchOpenMeteo(url)
       .then(data => { data.__fetchedAt = new Date().toISOString(); const at = Date.now(); cache.set(key, { at, data }); diskSet(`forecast:${key}`, at, data); return data })   // keep the real download time
       .catch(err => {
@@ -96,49 +99,20 @@ const ARCHIVE_TTL_MS = 24 * 60 * 60 * 1000          // historical data does not 
 const archiveCache = new Map<string, { at: number; data: Record<string, number> }>()
 const archiveInflight = new Map<string, Promise<Record<string, number>>>()
 
-/** Daily rain (mm) per date 'YYYY-MM-DD' for a past date range, from the ERA5-based Open-Meteo archive
- *  (the same product the risk model was trained on). Used where rain has to line up with GNSS dates. */
-export async function getDailyRainArchive(lat: number, lon: number, start: string, end: string): Promise<Record<string, number>> {
-  const key = `${lat},${lon},${start},${end}`
-  const hit = warm(archiveCache, key, `archive:${key}`)
-  if (hit && Date.now() - hit.at < ARCHIVE_TTL_MS) return hit.data
-  let p = archiveInflight.get(key)
-  if (!p) {
-    const url =
-      `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}` +
-      `&start_date=${start}&end_date=${end}&daily=precipitation_sum&timezone=Asia%2FKuala_Lumpur&models=era5_seamless`
-    p = fetchOpenMeteo(url, 60000)
-      .then(j => {
-        const out: Record<string, number> = {}
-        const t: string[] = j?.daily?.time ?? []
-        const v: (number | null)[] = j?.daily?.precipitation_sum ?? []
-        t.forEach((d, i) => { out[d] = typeof v[i] === 'number' ? (v[i] as number) : 0 })
-        if (!t.length) throw new Error('Open-Meteo archive returned no daily data')
-        const at = Date.now()
-        archiveCache.set(key, { at, data: out }); diskSet(`archive:${key}`, at, out)
-        return out
-      })
-      .catch(err => { if (hit) return hit.data; throw err })
-      .finally(() => { archiveInflight.delete(key) })
-    archiveInflight.set(key, p)
-  }
-  return p
-}
-
 /** Daily rain (mm) for the last `days` days up to and including today, from the live Open-Meteo forecast API.
  *  Today's value is the whole calendar day (rain so far plus what is still forecast), the same convention as the risk model panel. */
 const recentDailyCache = new Map<string, { at: number; data: { daily: { date: string; rain: number }[]; fetchedAt: string } }>()
 const recentDailyInflight = new Map<string, Promise<{ daily: { date: string; rain: number }[]; fetchedAt: string }>>()
 
 export async function getRecentDailyRain(lat: number, lon: number, days = 30): Promise<{ daily: { date: string; rain: number }[]; fetchedAt: string }> {
-  const key = `${lat},${lon},${days}`
+  const key = `${lat},${lon},${days}${SOURCE}`
   const hit = warm(recentDailyCache, key, `recent-daily:${key}`)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data
   let p = recentDailyInflight.get(key)
   if (!p) {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&daily=precipitation_sum&timezone=Asia%2FKuala_Lumpur&past_days=${days}&forecast_days=1`
+      `&daily=precipitation_sum&timezone=Asia%2FKuala_Lumpur&past_days=${days}&forecast_days=1${SOURCE}`
     p = fetchOpenMeteo(url)
       .then(j => {
         const t: string[] = j?.daily?.time ?? []
