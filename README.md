@@ -6,10 +6,10 @@ A landslide monitoring dashboard for Cameron Highlands, Selangor and Pahang (Mal
 
 ## What it does
 
-- **Command Center map.** All 13 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
+- **Command Center map.** All 14 sites on one map, coloured by weather risk, with a rain and weather overlay and a station list you can filter by region.
 - **Station pages.** Latest readings, ground-movement charts (GNSS East / North / Up) and sensor status for each site.
-- **Weather risk.** A level per site (Low, Medium, High), recomputed every 3 hours from ECMWF weather model data. It combines the chance of extreme rain in the next 24 hours (a logistic regression trained on Feb 2024 to Dec 2025) with how much rain has already fallen. Flat sites stop at Medium. It learned from past extreme rain, not from landslides, so it is not the probability of a landslide. Days ahead show forecast rain and an estimated level, marked Est., which is much less reliable. A simple rain rule (24 h rainfall) is the backup when the model service does not answer.
-- **Daily report.** Four a day, at 01:00, 07:00, 13:00 and 19:00 Malaysia time. The job itself runs every hour, which also renews the AI summary. Per site: weather and GNSS feed status, latest data time, readings, rain forecast, alerts and missing-data hours. Open any past day on the Reports page.
+- **Weather risk.** A level per site (Low, Medium, High), recomputed every 2 hours. Rain already fallen is read from a nearby JPS gauge (publicinfobanjir.water.gov.my, not an official API); forecasts, and levels for the days ahead, use ECMWF weather model data only, which also stands in when a gauge is silent, has gaps or reads no rain at all in a wet week. The model was trained on ECMWF rain, so levels from gauge rain have not been validated. It combines the chance of extreme rain in the next 24 hours (a logistic regression trained on Feb 2024 to Dec 2025) with how much rain has already fallen. Flat sites stop at Medium. It learned from past extreme rain, not from landslides, so it is not the probability of a landslide. Days ahead show forecast rain and an estimated level, marked Est., which is much less reliable. A simple rain rule (24 h rainfall) is the backup when the model service does not answer.
+- **Daily report.** Four a day, at 00:00, 06:00, 12:00 and 18:00 Malaysia time, each with a recap of the 6 hours before it (rain per hour, JPS gauge or ECMWF, and level changes). The job itself runs every hour, which also renews the AI summary. Per site: weather and GNSS feed status, latest data time, readings, rain forecast, alerts and missing-data hours. Open any past day on the Reports page.
 - **Weekly report.** A fixed 7-day recap built from the saved daily reports: risk history, rain, data health, and a short outlook. Print or save as PDF.
 - **AI Summary.** A short AI-written overview of the network (weather only, checked against the report figures), with the reasons behind each level, a 5-day rain outlook and recorded ground movement per site.
 - **Alerts and simulator.** Alert feed with an audit trail and a scenario simulator for training.
@@ -22,7 +22,7 @@ Weather risk is the main verdict. GNSS ground movement is shown next to it and i
 |---|---|---|
 | Cameron Highlands (5) | RNGT, TNRT, BRCH, HKNT, RLTR | Live |
 | Selangor (6) | FT01, FT29, FT31, FT55A, FT55B, FT68 | Planned |
-| Pahang (2) | SLEM (Sungai Lembing), ROMP (Kuala Rompin) | Planned |
+| Pahang (3) | SLEM (Sungai Lembing), ROMP (Kuala Rompin), PEKN (Pekan) | Planned |
 
 FT55A and the Pahang sites use approximate coordinates, and the reports mark them as such. Sites and coordinates are defined in one place: `frontend/lib/stations.ts`.
 
@@ -30,6 +30,7 @@ FT55A and the Pahang sites use approximate coordinates, and the reports mark the
 
 ```
 ECMWF via Open-Meteo ───────┐
+JPS rain gauges ────────────┤
 GNSS CSV / /api/ingest ─────┼─▶ Next.js app (frontend/) ──▶ Map, reports, alerts
 FastAPI risk model ─────────┘        │
  (services/ml)                       └─▶ Daily snapshots ──▶ Vercel Blob (or local files)

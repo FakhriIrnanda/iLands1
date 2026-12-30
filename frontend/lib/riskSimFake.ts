@@ -12,7 +12,7 @@ const FAKE: Record<StationRiskLevel, { rain: number; reason: Pick<RainReason, 'c
 
 export function fakeRisk(level: StationRiskLevel, real: StationRisk | null | undefined): StationRisk {
   const f = FAKE[level]
-  const local = Date.now() + 8 * 3600e3, step = 3 * 3600e3                 // Malaysian time, whole 3-hour steps
+  const local = Date.now() + 8 * 3600e3, step = 2 * 3600e3                 // Malaysian time, whole 2-hour steps
   const at = (k: number) => new Date(Math.floor(local / step) * step - k * step).toISOString().slice(0, 16)
   const dates = real?.next?.length
     ? real.next.map(d => d.date)
@@ -21,7 +21,7 @@ export function fakeRisk(level: StationRiskLevel, real: StationRisk | null | und
     level, rainDay: f.rain, basis: 'risk model',
     next: dates.map((date, i) => ({ date, level: i === 0 ? level : null, rainDay: f.rain })),
     rain: {
-      ...f.reason, simulated: true, at: at(0), steps: Array.from({ length: 9 }, (_, i) => ({ t: at(8 - i), level })),
+      ...f.reason, simulated: true, at: at(0), steps: Array.from({ length: 13 }, (_, i) => ({ t: at(12 - i), level })),
       holding: false, eased: false, r6h: Math.round(f.reason.r24h / 3), extreme: 25, wet: [45, 60], slope: real?.rain?.slope ?? 30, capped: false,
     },
   }

@@ -1,8 +1,9 @@
-"""Rain-based landslide risk level (EXPERIMENTAL), recomputed every 3 hours: the level the dashboard shows.
+"""Rain-based landslide risk level (EXPERIMENTAL), recomputed every 2 hours: the level the dashboard shows.
 Chance of extreme rain in the next 24 hours x how much rain has already fallen, where old rain fades (half after 3 days).
 HIGH needs a large chance, or extreme rain in the last 24 hours that is still going on (see `eased`); flat sites stop at MEDIUM.
+A level rises at once and falls only after 4 hours of lower steps.
 
-Model/ecmwf_rain_3h.json is written by train_model/ecmwf_train.py, which imports this file, so training and service use the same inputs.
+Model/ecmwf_rain_3h.json (fitted on 3-hourly rows; its inputs are rolling sums, so it applies at any hour) is written by train_model/ecmwf_train.py, which imports this file, so training and service use the same inputs.
 All weather is ECMWF IFS through Open-Meteo: 9 km rain (`past`) and 25 km forecasts made one and two days before (`fc`).
 """
 import json
@@ -12,8 +13,9 @@ import numpy as np
 import pandas as pd
 
 MODEL_PATH = Path(__file__).resolve().parent / 'Model' / 'ecmwf_rain_3h.json'
-STEP, FRESH = 3, 17                       # hours between levels; hours ahead covered by the forecast made one day earlier
-HISTORY = 8                               # earlier steps returned with the current one (24 hours)
+STEP, FRESH = 2, 17                       # hours between levels; hours ahead covered by the forecast made one day earlier
+HOLD = 4 // STEP                          # a level is the highest of this many steps, so it falls 4 hours after its cause is gone
+HISTORY = 24 // STEP                      # earlier steps returned with the current one (24 hours)
 DAYS_AHEAD = 4                            # days after today with an estimated level
 LEVELS = ['LOW', 'MEDIUM', 'HIGH']
 P = 'precipitation'
@@ -66,17 +68,17 @@ def _table(v: dict, times: pd.DatetimeIndex, future: pd.DatetimeIndex) -> pd.Dat
 
 
 def _outlook(held: pd.Series, today: pd.Timestamp) -> list:
-    """Highest estimated level of each day ahead; no level when more than 2 of its 8 steps are missing.
+    """Highest estimated level of each day ahead; no level when more than a quarter of its steps are missing.
     Much weaker than the level for now: in tests about half of the HIGH days one and two days ahead were not announced."""
     days = [(d, held[held.index.normalize() == d].dropna()) for d in (today + pd.Timedelta(days=k) for k in range(1, DAYS_AHEAD + 1))]
-    return [{'date': f'{d:%Y-%m-%d}', 'level': LEVELS[int(v.max())] if len(v) >= 6 else None} for d, v in days]
+    return [{'date': f'{d:%Y-%m-%d}', 'level': LEVELS[int(v.max())] if len(v) >= 18 // STEP else None} for d, v in days]
 
 
 def levels(sites: dict, now: str) -> dict:
     """sites: {id: {region, past: {time, precipitation}, fc: {time, ...}}}; now: local 'YYYY-MM-DDTHH:MM'."""
     m = model()
     at = pd.Timestamp(now).floor(f'{STEP}h')
-    times = pd.date_range(end=at, periods=HISTORY + 2, freq=f'{STEP}h')       # one extra: a level only falls after two lower steps
+    times = pd.date_range(end=at, periods=HISTORY + HOLD, freq=f'{STEP}h')    # the extra steps are what the first returned level may still hold
     future = pd.date_range(at + pd.Timedelta(hours=STEP), at.normalize() + pd.Timedelta(days=DAYS_AHEAD + 1), freq=f'{STEP}h', inclusive='left')
     known = {s: v for s, v in sites.items() if s in m['extreme_rain_mm']}
     out = {s: {'ok': False} for s in sites}
@@ -98,7 +100,7 @@ def levels(sites: dict, now: str) -> dict:
         wet = ((fade >= wet_from).astype(int) + (fade >= very_from).astype(int)).set_axis(x.index)
         raw = pd.Series(np.array(m['matrix'])[wet, chance], x.index).where(x['score'].notna())
         raw = raw.where(~eased, raw.clip(upper=1))                             # wet ground alone: MEDIUM, never lower because of this
-        held = np.fmax(raw, raw.shift(1)).where(raw.notna())
+        held = raw.rolling(HOLD, min_periods=1).max().where(raw.notna())
         if np.isnan(held[at]):
             continue
         slope = m['slope_deg'][s]                                              # steep ground within 300 m
@@ -111,6 +113,6 @@ def levels(sites: dict, now: str) -> dict:
                   'chance': int(chance[at]), 'ground': int(wet[at]), 'fell': bool(fell[at]), 'eased': bool(eased[at]), 'score': round(float(r['score']), 4),
                   'r6h': round(float(r['r6j']), 1), 'r24h': round(float(r['r24j']), 1), 'r7d': round(float(r['r7d']), 1), 'r30d': round(float(r['r30d']), 1),
                   'forecast': round(float(r['prakiraan_daerah_mean']), 1), 'extreme': extreme, 'faded': round(float(fade[at]), 1), 'wet': m['faded_mm'][s], 'slope': slope, 'capped': bool(capped),
-                  'steps': [{'t': f'{t:%Y-%m-%dT%H:%M}', 'level': None if np.isnan(v) else LEVELS[int(v)]} for t, v in held[times[1:]].items()],
+                  'steps': [{'t': f'{t:%Y-%m-%dT%H:%M}', 'level': None if np.isnan(v) else LEVELS[int(v)]} for t, v in held[times[HOLD - 1:]].items()],
                   'outlook': _outlook(held, at.normalize())}
     return {'at': f'{at:%Y-%m-%dT%H:%M}', 'sites': out}

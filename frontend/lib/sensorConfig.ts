@@ -132,7 +132,7 @@ export const STATIONS: StationConfig[] = [
   // Selangor (planned)
   ...['FT01', 'FT29', 'FT31', 'FT55A', 'FT55B', 'FT68'].map(plannedGnss),
   // Pahang (planned, added for the Dec 2026 rain warning)
-  ...['SLEM', 'ROMP'].map(plannedGnss),
+  ...['SLEM', 'ROMP', 'PEKN'].map(plannedGnss),
 ]
 
 // Quick lookup by ID

@@ -8,7 +8,7 @@ app_port: 7860
 pinned: false
 ---
 
-FastAPI backend for iLands: `/rain-level` (the 3-hourly rain risk model on the dashboard) and `/health`.
+FastAPI backend for iLands: `/rain-level` (the 2-hourly rain risk model on the dashboard) and `/health`.
 
 | File | Use |
 |---|---|

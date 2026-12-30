@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, FileText, Printer, RefreshCw } from 'lucide-react'
 import { C } from '@/lib/theme'
 import { klDate, type DailyReport, type Feed, type ForecastWindow, type SiteReport } from '@/lib/dailyReport'
-import { dailyReports, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, prettyDate, selectionNotice } from '@/lib/dailyReportView'
+import { dailyReports, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, prettyDate, recapHighlights, selectionNotice } from '@/lib/dailyReportView'
 import type { SnapshotMeta } from '@/lib/snapshotId'
 import type { Region } from '@/lib/stations'
 import type { StationRiskLevel } from '@/lib/stationRisk'
@@ -114,7 +114,7 @@ export default function DailyReportView() {
           <FileText size={14} color={C.accent} />
           <div>
             <div className={w.headerTitle}>REPORTS</div>
-            <div className={w.headerSub}>Status of all sites, four reports a day</div>
+            <div className={w.headerSub}>Status of all sites, a report every 6 hours</div>
           </div>
         </div>
         <div className={`${w.headerRight} ${w.noPrint}`}>
@@ -158,7 +158,7 @@ export default function DailyReportView() {
           <>
             <section className={w.panel}>
               <h1>Daily report, {prettyDate(r.date)}</h1>
-              <p className={w.hint}>Built {mytTime(r.generatedAt)} MYT. This is a saved snapshot, not live data; times in the table are Malaysia time. {r.sites.some(s => s.weather.reason) ? 'Weather is ECMWF model data (via Open-Meteo), not gauge readings. +24, +48 and +72 h show forecast rain only.' : 'Weather is Open-Meteo model data, not gauge readings.'} Weather risk is the verdict; GNSS is shown separately and never changes it.</p>
+              <p className={w.hint}>Built {mytTime(r.generatedAt)} MYT. This is a saved snapshot, not live data; times in the table are Malaysia time. {r.sites.some(s => s.weather.reason) ? 'Weather in the table is ECMWF model data (via Open-Meteo), not gauge readings; the risk level uses JPS gauge rain where one is usable. +24, +48 and +72 h show forecast rain only.' : 'Weather is Open-Meteo model data, not gauge readings.'} Weather risk is the verdict; GNSS is shown separately and never changes it.</p>
               <dl className={w.facts}>
                 <div><dt>Sites</dt><dd>{r.counts.total} ({Object.entries(r.counts.byRegion).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'})</dd></div>
                 <div><dt>Weather feeds</dt><dd>{r.counts.weatherOk} OK, {r.counts.weatherStale} stale, {r.counts.weatherOffline} offline</dd></div>
@@ -167,6 +167,8 @@ export default function DailyReportView() {
                 <div><dt>Missing weather hours</dt><dd>{gapTotal} h{gapKnown.length < r.sites.length ? ` (unknown for ${r.sites.length - gapKnown.length} offline)` : ''}</dd></div>
               </dl>
             </section>
+
+            <RecapPanel sites={r.sites} />
 
             <section className={w.panel}>
               <h2>ALERTS</h2>
@@ -206,6 +208,47 @@ export default function DailyReportView() {
         )}
       </main>
     </div>
+  )
+}
+
+/** The hours before this report: how much it rained where, and which levels moved. */
+function RecapPanel({ sites }: { sites: SiteReport[] }) {
+  const h = recapHighlights(sites)
+  if (!h) return <section className={w.panel}><h2>LAST HOURS</h2><p className={w.hint}>This report was saved before the recap was recorded.</p></section>
+  const rows = sites.filter(s => s.recent).sort((a, b) => (b.recent!.rainMm ?? -1) - (a.recent!.rainMm ?? -1))
+  const times = rows[0].recent!.hours.map(x => x.t.slice(11, 16))
+  return (
+    <section className={w.panel}>
+      <h2>LAST {times.length} HOURS, {h.window} MYT</h2>
+      <p className={w.hint}>
+        {h.rained.length ? `Rain at ${h.rained.length} of ${rows.length} sites, most at ${h.rained[0].name} (${h.rained[0].rainMm} mm).` : h.unknown ? 'No rain recorded where the figures are complete.' : 'No rain at any site.'}{' '}
+        {h.changed.length ? `Level changed: ${h.changed.map(c => `${c.name} ${LEVEL_WORD[c.from]} to ${LEVEL_WORD[c.to]}`).join(', ')}.` : 'No level changed.'}
+        {h.unknown > 0 && ` Rain is incomplete for ${h.unknown} site${h.unknown === 1 ? '' : 's'}.`}
+      </p>
+      <div className={w.scroll}>
+        <table className={d.wide}>
+          <thead>
+            <tr>
+              <th>Site</th>{times.map(t => <th key={t} className={w.num}>to {t} mm</th>)}<th className={w.num}>Total mm</th>
+              <th>Level at start</th><th>Highest since</th><th>Level now</th><th>Rain from</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(s => (
+              <tr key={s.id}>
+                <td className={w.name}><Link href={`/station/${s.id}`}>{s.name}</Link></td>
+                {s.recent!.hours.map(x => <td key={x.t} className={w.num}>{num(x.rainMm)}</td>)}
+                <td className={w.num}><b>{num(s.recent!.rainMm)}</b></td>
+                <td><Level level={s.recent!.levelBefore} /></td>
+                <td><Level level={s.recent!.levelPeak} /></td>
+                <td><Level level={s.weather.level} /></td>
+                <td>{s.recent!.source}{s.recent!.readTo && <span className={d.subtle}>read to {s.recent!.readTo.slice(11, 16)}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }
 

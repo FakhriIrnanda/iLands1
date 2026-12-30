@@ -1,12 +1,15 @@
 import { diskGet, diskSet } from './diskCache'
+import { fetchGauges, withGauge } from './jpsRain'
 import { fetchOpenMeteo } from './openMeteo'
-import type { RainReason, StationRisk } from './stationRisk'
+import type { GaugeReading, RainReason, StationRisk } from './stationRisk'
 import { STATION_LIST } from './stations'
 
 // The risk level of the dashboard (EXPERIMENTAL): the chance of extreme rain in the next 24 h and how much rain already fell,
-// recomputed every 3 hours (services/ml/rain_level.py).
-// Server-side only. All weather is ECMWF IFS through Open-Meteo. The model uses the mean forecast of a region,
-// so every site is fetched and scored in one go.
+// recomputed every 2 hours (services/ml/rain_level.py).
+// Server-side only. Forecasts are ECMWF IFS through Open-Meteo. What already fell is read from a JPS gauge for the level
+// now, with ECMWF when the gauge cannot be used; levels for the days ahead are all ECMWF. The model was trained on ECMWF
+// rain only, so levels from gauge rain have not been validated.
+// The model uses the mean forecast of a region, so every site is fetched and scored in one go.
 
 const BACKEND = process.env.WEATHER_RF_URL ?? 'http://127.0.0.1:8000'
 const WEATHER_TTL_MS = 30 * 60 * 1000
@@ -45,6 +48,16 @@ export function dailyRain(h: Hourly, dates: string[]): { date: string; rainDay: 
   })
 }
 
+/** Level now from the run with gauge rain, days ahead from the run with model rain only.
+ *  `gauges` holds the sites whose gauge is usable. */
+export function withGaugeLevels(model: Reply, measured: Reply, gauges: Record<string, GaugeReading>): Reply {
+  const sites = Object.fromEntries(Object.entries(model.sites).map(([id, plain]) => {
+    const own = measured.sites[id], gauge = gauges[id]
+    return [id, gauge && own?.ok && plain.ok ? { ...own, outlook: plain.outlook, gauge } : plain]
+  }))
+  return { at: model.at, sites }
+}
+
 /** Model answer -> what the dashboard shows. A site without a level is left out, so the caller can use its fallback.
  *  Days ahead carry an estimate, marked as such: in tests about half of the High days one or two days ahead were missed. */
 export function toStationRisks(reply: Reply, rain: Record<string, { date: string; rainDay: number | null }[]>): Record<string, StationRisk> {
@@ -61,19 +74,36 @@ export function toStationRisks(reply: Reply, rain: Record<string, { date: string
   return out
 }
 
-async function compute(): Promise<Record<string, StationRisk>> {
-  const w = await fetchWeather()
-  const local = Date.now() + 8 * 3600 * 1000                     // Malaysian time
+async function levelsFor(past: Hourly[], fc: Hourly[], now: string): Promise<Reply> {
   const r = await fetch(`${BACKEND}/rain-level`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
-      sites: Object.fromEntries(STATION_LIST.map((s, i) => [s.id, { region: s.region, past: w.past[i], fc: w.fc[i] }])),
-      now: new Date(local).toISOString().slice(0, 16),
+      sites: Object.fromEntries(STATION_LIST.map((s, i) => [s.id, { region: s.region, past: past[i], fc: fc[i] }])),
+      now,
     }),
   })
   if (!r.ok) throw new Error(`Backend responded ${r.status}`)
+  return r.json()
+}
+
+async function compute(): Promise<Record<string, StationRisk>> {
+  const w = await fetchWeather()
+  const local = Date.now() + 8 * 3600 * 1000                     // Malaysian time
+  const now = new Date(local).toISOString().slice(0, 16)
+  const readings = await fetchGauges(STATION_LIST.flatMap(s => s.jps ? [s.jps] : []), now)
+
+  const gauges: Record<string, GaugeReading> = {}
+  const past = STATION_LIST.map((s, i) => {
+    const gauge = s.jps ? readings[s.jps] : null
+    const measured = withGauge(w.past[i], gauge, now)
+    if (s.jps && gauge && measured) gauges[s.id] = { id: s.jps, at: gauge.last, lastHour: gauge.lastHour }
+    return measured ?? w.past[i]
+  })
+
+  const [model, measured] = await Promise.all([levelsFor(w.past, w.fc, now), levelsFor(past, w.fc, now)])
   const dates = Array.from({ length: 5 }, (_, k) => new Date(local + k * 86400000).toISOString().slice(0, 10))
-  return toStationRisks(await r.json(), Object.fromEntries(STATION_LIST.map((s, i) => [s.id, dailyRain(w.past[i], dates)])))
+  // Today's total is measured so far plus the forecast for the rest of the day; later days are unchanged.
+  return toStationRisks(withGaugeLevels(model, measured, gauges), Object.fromEntries(STATION_LIST.map((s, i) => [s.id, dailyRain(past[i], dates)])))
 }
 
 let cached: { at: number; data: Promise<Record<string, StationRisk>> } | null = null

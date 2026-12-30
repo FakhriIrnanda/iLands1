@@ -4,7 +4,7 @@ import { STATIONS, STATION_IDS, STATION_MAP } from './sensorConfig'
 
 describe('sensor config', () => {
   it('covers every station in the station list', () => {
-    expect(STATION_IDS).toHaveLength(13)
+    expect(STATION_IDS).toHaveLength(14)
     for (const s of STATION_LIST) expect(STATION_MAP[s.id]).toBeDefined()
   })
 
@@ -18,7 +18,7 @@ describe('sensor config', () => {
   })
 
   it('sets up a Pahang site the same way as a Selangor one', () => {
-    for (const id of ['SLEM', 'ROMP']) {
+    for (const id of ['SLEM', 'ROMP', 'PEKN']) {
       const c = STATION_MAP[id]
       expect(c.sensors).toEqual({ gnss: true, aws: false, tilt: false, soilMoisture: false, crackmeter: false })
       expect(c.established).toBeNull()
