@@ -66,9 +66,9 @@ describe('briefingDrift', () => {
 
 describe('sourceLine', () => {
   it('names the source and the Malaysia time the levels were checked', () => {
-    expect(sourceLine('2026-12-24T13:07:00Z')).toBe('ECMWF weather model data (via Open-Meteo), not a gauge. Checked 21:07 MYT.')
+    expect(sourceLine('2026-12-24T13:07:00Z')).toBe('ECMWF weather model data (via Open-Meteo); the level now uses JPS gauge rain where one is usable. Checked 21:07 MYT.')
   })
   it('does not invent a time before there is an answer', () => {
-    expect(sourceLine(null)).toBe('ECMWF weather model data (via Open-Meteo), not a gauge.')
+    expect(sourceLine(null)).toBe('ECMWF weather model data (via Open-Meteo); the level now uses JPS gauge rain where one is usable.')
   })
 })

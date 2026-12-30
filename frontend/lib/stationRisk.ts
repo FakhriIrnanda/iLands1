@@ -9,10 +9,13 @@ export interface StationRiskDay {
   rainDay: number | null            // mm
 }
 
-/** Why the level is what it is. It is recomputed every 3 hours. All rain in mm. */
+/** The JPS gauge whose rain the level used. */
+export interface GaugeReading { id: string; at: string; lastHour: number }
+
+/** Why the level is what it is. It is recomputed every 2 hours. All rain in mm. */
 export interface RainReason {
   at: string                        // the step the level belongs to, local 'YYYY-MM-DDTHH:00'
-  steps: { t: string; level: StationRiskLevel | null }[]   // every 3 h over the last 24 h, the current one last
+  steps: { t: string; level: StationRiskLevel | null }[]   // every 2 h over the last 24 h, the current one last
   holding: boolean                  // the inputs are already lower; the level falls after two lower steps in a row
   chance: 0 | 1 | 2                 // chance of extreme rain in the next 24 h: small, medium, large
   fell: boolean                     // extreme rain fell in the last 24 h (counts as a large chance)
@@ -23,6 +26,7 @@ export interface RainReason {
   faded: number                     // mm of the last 30 days, where rain counts half after 3 days
   wet: [number, number]             // high and very high limits for `faded`
   slope: number                     // degrees, steep ground within 300 m (95th percentile)
+  gauge?: GaugeReading              // set when what already fell is measured; otherwise all rain is ECMWF
   simulated?: boolean               // made up by the /simulate page
   capped: boolean                   // rain alone says HIGH, but the site is flat, so it stops at MEDIUM
 }

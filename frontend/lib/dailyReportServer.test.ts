@@ -19,6 +19,7 @@ const deps = (over: Partial<CollectDeps> = {}): CollectDeps => ({
   weather: async def => fakeWeather(def),
   risk: async () => fakeRisk,
   gnssLast: async () => ({ at: null, anomaly: false }),
+  gauges: async () => ({}),
   ...over,
 })
 
@@ -26,18 +27,28 @@ beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('collectDailyReport', () => {
-  it('reports all 13 sites: 5 Cameron Highlands, 6 Selangor and 2 Pahang', async () => {
-    const r = await collectDailyReport(NOW, deps())
-    expect(r.counts.total).toBe(13)
-    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6, Pahang: 2 })
-    expect(r.counts.weatherOk).toBe(13)
+  it('puts a recap of the last 6 hours on every site, from the gauge where the level used it', async () => {
+    const gauged: StationRisk = { ...fakeRisk, rain: { gauge: { id: 'x', at: '2026-12-18T11:00', lastHour: 1 }, steps: [], at: '2026-12-18T10:00', chance: 0, fell: false, ground: 0, holding: false, eased: false, capped: false, r6h: 0, r24h: 0, r7d: 0, r30d: 0, faded: 0, forecast: 0, extreme: 25, wet: [40, 60], slope: 30 } }
+    const r = await collectDailyReport(NOW, deps({
+      risk: async () => gauged,
+      gauges: async () => ({ SLEM: { '2026-12-18T06:00': 0, '2026-12-18T07:00': 0, '2026-12-18T08:00': 0, '2026-12-18T09:00': 1, '2026-12-18T10:00': 2, '2026-12-18T11:00': 3 } }),
+    }))
+    expect(r.sites.find(s => s.id === 'SLEM')!.recent).toMatchObject({ rainMm: 6, source: 'JPS gauge' })
+    expect(r.sites.find(s => s.id === 'ROMP')!.recent).toMatchObject({ source: 'ECMWF' })
   })
 
-  it('keeps the other twelve sites when one weather fetch fails', async () => {
+  it('reports all 14 sites: 5 Cameron Highlands, 6 Selangor and 3 Pahang', async () => {
+    const r = await collectDailyReport(NOW, deps())
+    expect(r.counts.total).toBe(14)
+    expect(r.counts.byRegion).toEqual({ 'Cameron Highlands': 5, Selangor: 6, Pahang: 3 })
+    expect(r.counts.weatherOk).toBe(14)
+  })
+
+  it('keeps the other thirteen sites when one weather fetch fails', async () => {
     const r = await collectDailyReport(NOW, deps({
       weather: async def => { if (def.id === 'FT29') throw new Error('timeout'); return fakeWeather(def) },
     }))
-    expect(r.counts.total).toBe(13)
+    expect(r.counts.total).toBe(14)
     expect(r.sites.find(s => s.id === 'FT29')!.weather.feed).toBe('OFFLINE')
     expect(r.sites.filter(s => s.id !== 'FT29').every(s => s.weather.feed === 'OK')).toBe(true)
   })

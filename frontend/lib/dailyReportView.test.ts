@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SiteReport } from './dailyReport'
-import { chartRows, dailyReports, expiredSnapshots, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, selectionNotice } from './dailyReportView'
+import { chartRows, recapHighlights, dailyReports, expiredSnapshots, filterSites, groupByDate, hourlySeries, mytTime, pickDefault, selectionNotice } from './dailyReportView'
 import { metaOf } from './snapshotId'
 
 const ids = ['2026-12-18T07', '2026-12-18T13', '2026-12-17T07'].map(metaOf)
@@ -9,30 +9,30 @@ describe('dailyReports', () => {
   const pick = (...x: string[]) => dailyReports(x.map(metaOf)).map(s => s.id)
   it('keeps four reports of a day with a snapshot every hour', () => {
     const all = Array.from({ length: 24 }, (_, h) => `2026-12-29T${String(h).padStart(2, '0')}`)
-    expect(pick(...all)).toEqual(['2026-12-29T19', '2026-12-29T13', '2026-12-29T07', '2026-12-29T01'])
+    expect(pick(...all)).toEqual(['18', '12', '06', '00'].map(h => `2026-12-29T${h}`))
   })
   it('uses the next snapshot when the one on the hour was missed', () => {
     expect(pick('2026-12-28T20', '2026-12-28T10', '2026-12-28T09', '2026-12-28T03')).toEqual(['2026-12-28T20', '2026-12-28T09', '2026-12-28T03'])
   })
-  it('leaves out midnight, which comes before the first report of the day', () => {
-    expect(pick('2026-12-29T00', '2026-12-28T23')).toEqual(['2026-12-28T23'])
+  it('takes one snapshot of each 6-hour slot, midnight included', () => {
+    expect(pick('2026-12-29T01', '2026-12-29T00', '2026-12-28T23', '2026-12-28T18')).toEqual(['2026-12-29T00', '2026-12-28T18'])
   })
 })
 
 describe('expiredSnapshots', () => {
   const pick = (today: string, ...x: string[]) => expiredSnapshots(x.map(metaOf), today).map(s => s.id)
-  it('lists hourly snapshots older than 30 days, never the four daily reports', () => {
+  it('lists hourly snapshots older than 30 days, never the 6-hour reports', () => {
     const day = Array.from({ length: 24 }, (_, h) => `2026-11-01T${String(h).padStart(2, '0')}`)
     const gone = pick('2026-12-29', ...day)
     expect(gone).toHaveLength(20)
-    for (const h of ['01', '07', '13', '19']) expect(gone).not.toContain(`2026-11-01T${h}`)
+    for (const h of ['00', '06', '12', '18']) expect(gone).not.toContain(`2026-11-01T${h}`)
   })
   it('keeps the report that stands in for a missed one', () => {
-    expect(pick('2026-12-29', '2026-11-01T10', '2026-11-01T09')).toEqual(['2026-11-01T10'])
+    expect(pick('2026-12-29', '2026-11-01T14', '2026-11-01T13')).toEqual(['2026-11-01T14'])
   })
   it('keeps everything from the last 30 days', () => {
     expect(pick('2026-12-29', '2026-11-29T08', '2026-11-29T07')).toEqual([])
-    expect(pick('2026-12-29', '2026-11-28T08', '2026-11-28T07')).toEqual(['2026-11-28T08'])
+    expect(pick('2026-12-29', '2026-11-28T08', '2026-11-28T06')).toEqual(['2026-11-28T08'])
   })
 })
 
@@ -59,7 +59,7 @@ describe('pickDefault', () => {
 
 describe('selectionNotice', () => {
   it('says there are no reports yet', () => {
-    expect(selectionNotice(null, '2026-12-18')).toBe('No reports yet. Reports are made at 01:00, 07:00, 13:00 and 19:00 Malaysia time.')
+    expect(selectionNotice(null, '2026-12-18')).toBe('No reports yet. Reports are made at 00:00, 06:00, 12:00 and 18:00 Malaysia time.')
   })
   it('has no notice when the snapshot is from today', () => {
     expect(selectionNotice(metaOf('2026-12-18T07'), '2026-12-18')).toBeNull()
@@ -127,5 +127,22 @@ describe('chartRows', () => {
   })
   it('is empty for no points', () => {
     expect(chartRows([])).toEqual([])
+  })
+})
+
+describe('recapHighlights', () => {
+  const site = (name: string, rainMm: number | null, levelBefore: 'LOW' | 'HIGH' | null, level: 'LOW' | 'HIGH' | null) =>
+    ({ name, weather: { level }, recent: { from: '2026-12-30T09:00', to: '2026-12-30T12:00', hours: [], rainMm, source: 'JPS gauge', levelBefore, levelPeak: level } }) as unknown as SiteReport
+
+  it('names where it rained, most first, and the levels that changed', () => {
+    const h = recapHighlights([site('A', 0, 'LOW', 'LOW'), site('B', 4, 'LOW', 'HIGH'), site('C', 12, 'HIGH', 'HIGH'), site('D', null, null, null)])!
+    expect(h.window).toBe('09:00–12:00')
+    expect(h.rained.map(x => [x.name, x.rainMm])).toEqual([['C', 12], ['B', 4]])
+    expect(h.changed).toEqual([{ name: 'B', from: 'LOW', to: 'HIGH' }])
+    expect(h.unknown).toBe(1)
+  })
+
+  it('is null for a report saved before the recap existed', () => {
+    expect(recapHighlights([{ name: 'A', weather: { level: 'LOW' } } as unknown as SiteReport])).toBeNull()
   })
 })

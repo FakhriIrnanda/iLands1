@@ -40,7 +40,7 @@ export function briefingDrift(saved: Briefing, defs: Defs, riskMap: Record<strin
 
 /** Where the live weather and levels come from, and when they were checked. */
 export function sourceLine(checkedAt: string | null): string {
-  return 'ECMWF weather model data (via Open-Meteo), not a gauge.' + (checkedAt ? ` Checked ${mytTime(checkedAt)} MYT.` : '')
+  return 'ECMWF weather model data (via Open-Meteo); the level now uses JPS gauge rain where one is usable.' + (checkedAt ? ` Checked ${mytTime(checkedAt)} MYT.` : '')
 }
 
 /** The last 30 ground movement records; a missing value stays missing. */

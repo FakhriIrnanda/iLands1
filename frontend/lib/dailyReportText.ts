@@ -27,6 +27,15 @@ export function renderDailyReportMarkdown(r: DailyReport): string {
     r.sites.map(s => [label(s), s.region, s.weather.feed, myt(s.weather.latestAt), gnssFeed(s.gnss.feed), s.gnss.lastAt ?? 'none yet']),
   ), '')
 
+  const recent = r.sites.filter(s => s.recent)
+  if (recent.length) {
+    out.push(`## Last ${recent[0].recent!.hours.length} hours (${recent[0].recent!.from.slice(11)} to ${recent[0].recent!.to.slice(11)} MYT)`, '')
+    out.push(table(
+      ['Site', 'Rain mm', 'Rain from', 'Level at start', 'Highest since', 'Level now'],
+      recent.map(s => [label(s), num(s.recent!.rainMm), s.recent!.source, s.recent!.levelBefore ?? NA, s.recent!.levelPeak ?? NA, s.weather.level ?? NA]),
+    ), '')
+  }
+
   out.push('## Alerts', '')
   const withAlerts = r.sites.filter(s => s.alerts.length)
   if (!withAlerts.length) out.push('No alerts.')

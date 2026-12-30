@@ -22,10 +22,11 @@ def level(now=NOW, **k):
 
 
 class RainLevel(unittest.TestCase):
-    def test_uses_the_last_full_3_hour_step_and_returns_24_hours_of_steps(self):
+    def test_uses_the_last_full_2_hour_step_and_returns_24_hours_of_steps(self):
         self.assertEqual(rl.levels({'BRCH': site()}, NOW)['at'], '2026-06-10T12:00')
+        self.assertEqual(rl.levels({'BRCH': site()}, '2026-06-10T11:10')['at'], '2026-06-10T10:00')
         steps = level()['steps']
-        self.assertEqual((len(steps), steps[0]['t'], steps[-1]['t']), (9, '2026-06-09T12:00', '2026-06-10T12:00'))
+        self.assertEqual((len(steps), steps[0]['t'], steps[-1]['t']), (13, '2026-06-09T12:00', '2026-06-10T12:00'))
         self.assertEqual(steps[-1]['level'], level()['level'])
 
     def test_dry_is_low_and_soaked_with_heavy_forecast_is_high(self):
@@ -38,12 +39,12 @@ class RainLevel(unittest.TestCase):
             self.assertTrue(np.all(np.diff([g['score'] for g in got]) >= -1e-9), key)
             self.assertTrue(np.all(np.diff([rl.LEVELS.index(g['level']) for g in got]) >= 0), key)
 
-    def test_extreme_rain_counts_for_24_hours_then_the_level_falls_two_steps_later(self):
+    def test_extreme_rain_counts_for_24_hours_then_the_level_falls_4_hours_later(self):
         spike = {'2026-06-09T13:00': 40.0}                      # leaves the 24-hour window at 13:00 the next day
         at = lambda hour: level(now=f'2026-06-10T{hour}', past_mm=0.0, forecast_mm=0.0, spike=spike)
         self.assertEqual((at('12:30')['fell'], at('12:30')['level']), (True, 'MEDIUM'))
-        self.assertEqual((at('15:30')['fell'], at('15:30')['level'], at('15:30')['holding']), (False, 'MEDIUM', True))
-        self.assertEqual(at('18:30')['level'], 'LOW')
+        self.assertEqual((at('14:30')['fell'], at('14:30')['level'], at('14:30')['holding']), (False, 'MEDIUM', True))
+        self.assertEqual(at('16:30')['level'], 'LOW')
 
     def test_missing_rain_gives_no_level(self):
         self.assertFalse(level(spike={'2026-06-05T03:00': None})['ok'])

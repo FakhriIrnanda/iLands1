@@ -215,7 +215,7 @@ export default function WeeklyReport() {
             <section className={css.panel}>
               <h2>OUTLOOK, TODAY AND THE NEXT 4 DAYS</h2>
               <p className={css.hint}>
-                Level now, from the rain risk model (experimental, updated every 3 hours), then an estimated level and forecast rain per day. {ESTIMATE_NOTE} Sorted by level, then by rain in the next 4 days.
+                Level now, from the rain risk model (experimental, updated every 2 hours), then an estimated level and forecast rain per day. {ESTIMATE_NOTE} Sorted by level, then by rain in the next 4 days.
                 {usingRule.length ? ` * Backup rain rule (24-hour windows) for ${usingRule.map(s => s.name).join(', ')}, because the model did not answer.` : ''}
                 {noRisk.length ? ' A station without a level must not be read as low risk.' : ''}
               </p>
@@ -267,7 +267,7 @@ export default function WeeklyReport() {
             <section className={css.panel}>
               <h2>ABOUT THIS REPORT</h2>
               <ul>
-                <li>Rain and weather are ECMWF model data (via Open-Meteo), not rain gauges.</li>
+                <li>Rain and weather figures are ECMWF model data (via Open-Meteo), not rain gauges. The risk level uses JPS gauge rain for what already fell, where a gauge is usable.</li>
                 <li>The rain risk model is experimental. It learned from past extreme rain, not from landslides. Do not treat its levels as validated operational warnings.</li>
                 <li>Risk history comes from the newest report saved on each day. A day without a saved report shows No report.</li>
                 <li>The AI summary is the only AI-written text. Everything else is calculated from the data.</li>

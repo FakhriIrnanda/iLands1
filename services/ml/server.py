@@ -18,7 +18,7 @@ class RainLevelIn(BaseModel):
 
 @app.post('/rain-level')
 def rain_level_days(inp: RainLevelIn):
-    """EXPERIMENTAL. The level on the dashboard, every 3 hours: from the chance of extreme rain and how much rain already fell."""
+    """EXPERIMENTAL. The level on the dashboard, every 2 hours: from the chance of extreme rain and how much rain already fell."""
     return rain_level.levels({k: v.model_dump() for k, v in inp.sites.items()}, inp.now)
 
 @app.get('/health')

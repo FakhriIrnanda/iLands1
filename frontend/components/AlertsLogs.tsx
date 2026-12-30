@@ -421,7 +421,7 @@ export default function AlertsLogs() {
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize:10, color:C.textSecondary, marginTop:8 }}>From the rain risk model (experimental), updated every 3 hours. Nothing is sent to anyone. The list below is for ground movement alerts only. {sourceLine(updatedAt)}</div>
+              <div style={{ fontSize:10, color:C.textSecondary, marginTop:8 }}>From the rain risk model (experimental), updated every 2 hours. Nothing is sent to anyone. The list below is for ground movement alerts only. {sourceLine(updatedAt)}</div>
             </>
           )}
         </section>

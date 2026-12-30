@@ -3,6 +3,7 @@ import type { WeatherPayload } from './weatherTypes'
 import type { StationRisk } from './stationRisk'
 import type { WxRisk } from './weatherRisk'
 import { reasonLine } from './rainReason'
+import { recapOf, type Recap } from './recap'
 import type { Briefing } from './briefing'
 
 // Daily report for every site. Pure: no fetch, no file access, no Date.now() (everything takes `now`).
@@ -22,6 +23,7 @@ export interface SiteInput {
   risk: StationRisk | null
   gnssLastAt: string | null                 // 'YYYY-MM-DD' or ISO of the newest GNSS reading; null = none yet
   gnssAnomaly: boolean
+  gaugeHours?: Record<string, number> | null   // JPS rain per hour at this site's gauge
 }
 
 export interface ForecastWindow { lead: '+24h' | '+48h' | '+72h'; rainMm: number | null; level: WxRisk | null }
@@ -40,6 +42,7 @@ export interface SiteReport {
   gnss: { feed: Feed; lastAt: string | null; ageDays: number | null }
   alerts: string[]
   hourly?: HourlyPoint[]      // past 24 h + next 72 h; absent in snapshots saved before this field existed
+  recent?: Recap              // the hours before the report; absent in older snapshots
 }
 
 export interface DailyReport {
@@ -118,10 +121,16 @@ function buildSite(inp: SiteInput, now: Date): SiteReport {
       rainPast24hMm: w ? rainPast24h(w) : null,
       level, basis: inp.risk?.basis ?? null,
       forecast, gapHours,
-      reason: inp.risk?.rain ? reasonLine(inp.risk.rain) : null,
+      reason: inp.risk?.rain ? reasonLine(inp.risk.level, inp.risk.rain) : null,
     },
     gnss: { feed: gnssFeed, lastAt: inp.gnssLastAt, ageDays: gnssAge },
     alerts,
+    recent: recapOf(now, {
+      model: w?.past ?? [],
+      gauge: inp.risk?.rain?.gauge ? inp.gaugeHours ?? null : null,     // only a gauge the level trusted
+      steps: inp.risk?.rain?.steps ?? null,
+      gaugeAt: inp.risk?.rain?.gauge?.at,
+    }),
     hourly: w ? [
       ...w.past.map(h => ({ t: h.t, rain: h.rain, temp: h.temp, forecast: false })),
       ...w.forecast.slice(0, 72).map(h => ({ t: h.t, rain: h.rain, temp: h.temp, forecast: true })),

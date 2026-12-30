@@ -5,7 +5,7 @@ import { fetchStationWeather } from './weather'
 import { getActiveEvent } from './simState'
 import { fakeRisk, SCENARIO_LEVEL } from './riskSimFake'
 
-// Server only. Weather risk for one station: the risk model level now (every 3 hours) and the rain of the next 4 days.
+// Server only. Weather risk for one station: the risk model level now (every 2 hours) and the rain of the next 4 days.
 // If the model is unreachable, the old rain rule (20/50 mm per 24 h) is used instead and flagged in `basis`.
 // Used by both /api/weather-risk (dashboard, station page) and the report, so they always agree.
 export async function getStationRisk(s: StationDef): Promise<StationRisk | null> {

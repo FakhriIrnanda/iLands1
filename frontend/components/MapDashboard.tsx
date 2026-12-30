@@ -1,5 +1,5 @@
 'use client'
-import { modelName, reasonLine } from '@/lib/rainReason'
+import { levelNote, reasonLine } from '@/lib/rainReason'
 import { sourceLine } from '@/lib/aiSummaryView'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -346,12 +346,12 @@ export default function MapDashboard() {
         <div className={`${css.verdict} ${css[level ?? 'NONE']}`}>
           <h1>{selected.name}</h1>
           <div className={css.level}>{level && <RiskShape level={level} />}<span>{level ? `${LEVEL_WORD[level]} weather risk` : noRisk}</span></div>
+          {level && risk?.rain && <p>{reasonLine(level, risk.rain)}</p>}
           <p>
             {!level ? (answered || riskError ? 'No level can be shown. Do not read this as low risk.' : 'This can take a moment.')
-              : risk!.basis === 'risk model' ? modelName(risk!)
+              : risk!.basis === 'risk model' ? levelNote(risk!)
               : `Today, from the backup rain rule (${RAIN_24H_MM.medium} mm medium, ${RAIN_24H_MM.high} mm high in 24 hours).`}
           </p>
-          {risk?.rain && <p>{reasonLine(risk.rain)}</p>}
           <Link className={css.open} href={`/station/${selected.id}`}>OPEN STATION DETAIL →</Link>
         </div>
         <section className={css.block}>
@@ -381,13 +381,15 @@ export default function MapDashboard() {
           {wx?.current ? (
             <>
               <div className={css.cells}>
-                <Cell wide label="Rain now" value={show(wx.current.rain)} unit="mm/h" />
+                {risk?.rain?.gauge
+                  ? <Cell wide label="Rain, last hour" value={risk.rain.gauge.lastHour.toFixed(1)} unit="mm" />
+                  : <Cell wide label="Rain now" value={show(wx.current.rain)} unit="mm/h" />}
                 <Cell label="Temperature" value={show(wx.current.temp)} unit="°C" />
                 <Cell label="Humidity" value={show(wx.current.rh, 0)} unit="%" />
                 <Cell label="Wind" value={show(wx.current.wind)} unit="m/s" />
                 <Cell label="Visibility" value={show(wx.current.vis)} unit="km" />
               </div>
-              <p>ECMWF model data (via Open-Meteo), not a sensor at the site. Fetched {new Date(wx.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.{wxError ? ' The latest refresh failed.' : ''}</p>
+              <p>{risk?.rain?.gauge ? `Rain: JPS gauge near the site, read ${risk.rain.gauge.at.slice(11, 16)}. Other readings: ` : ''}ECMWF model data (via Open-Meteo), not a sensor at the site. Fetched {new Date(wx.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.{wxError ? ' The latest refresh failed.' : ''}</p>
             </>
           ) : <p>{wxError ? 'Current conditions are unavailable.' : 'Loading…'}</p>}
         </section>

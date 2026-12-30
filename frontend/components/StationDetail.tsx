@@ -16,7 +16,7 @@ import ThemeToggle from '@/components/ThemeToggle'
 import StationCompare from './StationCompare'
 import { RainByHour, SoilMoisture } from './StationWeatherDetail'
 import { dayRain, jpsCategory } from '@/lib/rainOutlook'
-import { modelName, reasonLine, reasonRows } from '@/lib/rainReason'
+import { levelNote, reasonLine, reasonRows } from '@/lib/rainReason'
 import { pastDays } from '@/lib/pastDays'
 import type { WeekHistory } from '@/lib/weekHistory'
 import { RiskShape } from './RiskShape'
@@ -182,14 +182,14 @@ export default function StationDetail() {
               {level && <RiskShape level={level} />}
               <span>{level ? `${WORD[level]} weather risk` : noRisk}</span>
             </div>
+            {level && risk?.rain && <p>{reasonLine(level, risk.rain)}</p>}
             <p>
               {!level
                 ? (answered || riskError ? 'No level can be shown. Do not read this as low risk.' : 'This can take a moment.')
                 : byModel
-                  ? modelName(risk!)
+                  ? levelNote(risk!)
                   : `Today, from the backup rain rule because the model did not answer (${RAIN_24H_MM.medium} mm medium, ${RAIN_24H_MM.high} mm high in 24 hours)`}
             </p>
-            {risk?.rain && <p>{reasonLine(risk.rain)}</p>}
             <div className={css.support}>
               <strong>Ground movement: {support.title}</strong>
               <p>{support.text}</p>
@@ -214,7 +214,7 @@ export default function StationDetail() {
           <h2>WHAT THE MODEL READS</h2>
           {risk?.rain ? (
             <>
-              <p className={css.hint}>The level combines the chance of extreme rain in the next 24 hours with how much rain has already fallen. High needs a large chance, or extreme rain in the last 24 hours that is still going on; once that rain eases, the site goes to Medium. Flat sites stop at Medium. It is recomputed at 00:00, 03:00, 06:00 and so on. It rises at once, and falls only after two lower steps in a row.</p>
+              <p className={css.hint}>The level combines the chance of extreme rain in the next 24 hours with how much rain has already fallen. High needs a large chance, or extreme rain in the last 24 hours that is still going on; once that rain eases, the site goes to Medium. Flat sites stop at Medium. It is recomputed at 00:00, 02:00, 04:00 and so on. It rises at once, and falls only after two lower steps in a row (4 hours).</p>
               <div className={css.steps}>
                 {risk.rain.steps.map((s, i, all) => (
                   <div key={s.t}>
@@ -227,7 +227,7 @@ export default function StationDetail() {
                 <thead><tr><th>Part</th><th>Now</th><th>Based on</th></tr></thead>
                 <tbody>{reasonRows(risk.rain).map(r => <tr key={r.label}><th scope="row">{r.label}</th><td><b>{r.value}</b></td><td>{r.detail}</td></tr>)}</tbody>
               </table>
-              <p className={css.hint}>Experimental. It learned from past extreme rain, not from landslides, so this is not the probability of a landslide. All rain is ECMWF model data, not a gauge. Soil wetness is not measured, and ground movement is not included.</p>
+              <p className={css.hint}>Experimental. It learned from past extreme rain, not from landslides, so this is not the probability of a landslide. {risk.rain.gauge ? 'Rain already fallen is from a JPS gauge near the site and forecasts are ECMWF model data; the model was tuned on ECMWF rain only, so levels from gauge rain have not been validated.' : 'All rain is ECMWF model data, not a gauge.'} Soil wetness is not measured, and ground movement is not included.</p>
             </>
           ) : (
             <p className={css.empty}>{risk ? 'Model inputs are not available while the backup rain rule is in use.' : noRisk}</p>
@@ -380,9 +380,9 @@ export default function StationDetail() {
             <div><dt>Geology</dt><dd>{station.hazard ? `${station.hazard.geology}` : 'Not surveyed'}</dd></div>
             <div><dt>River</dt><dd>{station.hazard ? `${station.hazard.river}` : 'Not surveyed'}</dd></div>
             <div><dt>Road</dt><dd>{station.hazard ? `${station.hazard.road}` : 'Not surveyed'}</dd></div>
-            <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Rain risk model (experimental), every 3 hours' : 'Backup rain rule'}</dd></div>
+            <div><dt>Risk method</dt><dd>{!risk ? 'Unavailable' : byModel ? 'Rain risk model (experimental), every 2 hours' : 'Backup rain rule'}</dd></div>
           </dl>
-          <p className={css.hint}>{station.hazard ? 'Slope attributes still need a verified source.' : 'Slope, geology, river and road have not been surveyed for this site yet.'} Weather is ECMWF model data (via Open-Meteo), not gauge readings.</p>
+          <p className={css.hint}>{station.hazard ? 'Slope attributes still need a verified source.' : 'Slope, geology, river and road have not been surveyed for this site yet.'} Weather and rain charts are ECMWF model data (via Open-Meteo); only the level now, today’s total and the last hour of rain use a JPS gauge, where one is usable.</p>
         </footer>
       </main>
     </div>
